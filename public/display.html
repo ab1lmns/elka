@@ -16,7 +16,8 @@
   html, body { margin: 0; height: 100%; background: #040914; overflow: hidden; }
   body { font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; }
   body.idle, body.idle * { cursor: none !important; }
-  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .7s ease; }
+  canvas#c.ready { opacity: 1; }
   #stage { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; pointer-events: none; }
 
   .cards { position: absolute; right: 48px; bottom: 40px; display: flex; flex-direction: column; align-items: center; gap: 22px; }
@@ -802,7 +803,7 @@ async function connect() {
     const [c, list] = await Promise.all([fetch('/api/config').then(r => r.json()), fetch('/api/items').then(r => r.json())]);
     applyConfig(c);
     for (const it of list.items) addItem(it, { animate: false });
-    fetch('/api/scene').then(r => r.json()).then(loadScene).catch(() => {});
+    fetch('/api/scene').then(r => r.json()).then(loadScene).catch(reveal);
   } catch { status.classList.add('on'); setTimeout(connect, 3000); return; }
 
   const es = new EventSource('/api/events');
@@ -845,7 +846,8 @@ function demoSprite(i) {
 }
 function startDemo() {
   if (window.ELKA_DEMO_BG) loadScene({ bg: window.ELKA_DEMO_BG, tree: window.ELKA_DEMO_TREE });
-  else if (!window.ELKA_DEMO) fetch('/api/scene').then(r => r.json()).then(loadScene).catch(() => {});
+  else if (!window.ELKA_DEMO) fetch('/api/scene').then(r => r.json()).then(loadScene).catch(reveal);
+  else reveal();
   document.getElementById('demoBadge').style.display = 'block';
   document.getElementById('hint').style.display = 'none';
   applyConfig({ mode: 'offline', phoneUrl: '', max: MAX, wifi: null });
@@ -877,11 +879,15 @@ function applyTree(t) {
   TREE = { cx: +t.cx, top: +t.top, bottom: +t.bottom, half: +t.half };
   buildLayout(); resize();
 }
+// Ёлка скрыта, пока не ясно, какой будет фон, — чтобы нарисованная не мелькала перед фото.
+// Если фото не отвечает 8 секунд, показываем нарисованную.
+function reveal() { canvas.classList.add('ready'); }
+setTimeout(reveal, 8000);
 function loadScene(sc) {
-  if (!sc || !sc.bg) return;
+  if (!sc || !sc.bg) return reveal();
   const img = new Image();
-  img.onload = () => { SCENE.img = img; SCENE.shiftY = +sc.shiftY || 0; applyTree(sc.tree || PHOTO_TREE); };
-  img.onerror = () => console.warn('Фон не загрузился, рисую ёлку сама:', sc.bg);
+  img.onload = () => { SCENE.img = img; SCENE.shiftY = +sc.shiftY || 0; applyTree(sc.tree || PHOTO_TREE); reveal(); };
+  img.onerror = () => { console.warn('Фон не загрузился, рисую ёлку сама:', sc.bg); reveal(); };
   img.src = sc.bg;
 }
 
