@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Живая ёлка</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Cinzel:wght@600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #f6d27a;
+    --gold-deep: #c99a3a;
+    --ink: #0b1a2e;
+    --card: rgba(255, 250, 240, 0.97);
+  }
+  html, body { margin: 0; height: 100%; background: #040914; overflow: hidden; }
+  body { font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; }
+  body.idle, body.idle * { cursor: none !important; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #stage { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; pointer-events: none; }
+
+  .cards { position: absolute; right: 48px; bottom: 40px; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+  .card { position: relative; color: #f7ecd2; text-align: center; border-radius: 26px;
+          background: linear-gradient(170deg, rgba(20,38,78,.72), rgba(6,14,34,.82));
+          box-shadow: inset 0 0 0 1.5px rgba(246,210,122,.55), 0 20px 60px rgba(0,0,0,.45), 0 0 70px rgba(246,210,122,.12);
+          backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  /* ниточка и колечко — карточка «висит», как ёлочная бирка */
+  .card.main::before { content: ""; position: absolute; left: 50%; top: -345px; width: 2px; height: 337px; margin-left: -1px;
+          background: linear-gradient(180deg, rgba(246,210,122,0), rgba(246,210,122,.75)); }
+  .card.main::after { content: ""; position: absolute; left: 50%; top: -14px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%;
+          border: 2.5px solid #e9c46a; background: #0c1a3a; box-shadow: 0 0 12px rgba(246,210,122,.6); }
+  .card.main { width: 330px; padding: 28px 20px 20px; }
+  .card.wifi { width: 316px; padding: 14px 16px; display: flex; align-items: center; gap: 14px; text-align: left; }
+  .card[hidden] { display: none; }
+  .qrbox { position: relative; width: 248px; height: 248px; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #f6e7bd;
+           box-shadow: 0 0 0 4px rgba(246,210,122,.35), 0 0 40px rgba(246,210,122,.25); }
+  .qrbox img { width: 100%; height: 100%; display: block; }
+  .wifi .qrbox { width: 112px; height: 112px; margin: 0; flex: none; border-radius: 12px; box-shadow: 0 0 0 3px rgba(246,210,122,.3); }
+  .qrwait { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+            background: #f6e7bd; font-size: 18px; font-weight: 600; color: #3b4660; padding: 20px; text-align: center; }
+  .qrwait.on { display: flex; }
+  .spinner { width: 44px; height: 44px; border-radius: 50%; border: 5px solid rgba(11,26,46,.15); border-top-color: #b8862c; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .title { white-space: nowrap; margin: 16px 0 4px; font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -.01em;
+           background: linear-gradient(180deg, #fff3c8, #e9b850); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { font-size: 18px; color: rgba(247,236,210,.78); line-height: 1.3; }
+  .wifi .title { margin: 0 0 4px; font-size: 21px; white-space: normal; }
+  .wifi .sub { font-size: 16px; word-break: break-word; }
+  .wifi .sub b { color: #fff3c8; }
+  .step { position: absolute; top: -14px; left: -14px; width: 40px; height: 40px; border-radius: 50%;
+          background: linear-gradient(160deg, #ffe7a3, #d8a541); color: #3b2a07; font-weight: 800; font-size: 22px; line-height: 40px; text-align: center;
+          box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  .step[hidden] { display: none; }
+  .count { margin-top: 12px; display: inline-flex; align-items: center; gap: 8px; padding: 5px 16px; border-radius: 99px;
+           border: 1.5px solid rgba(246,210,122,.5); color: rgba(247,236,210,.85); font-size: 18px; font-weight: 600; }
+  .count b { color: #f6d27a; font-size: 22px; }
+  .warn { margin-top: 10px; font-size: 14px; color: #ffb38a; display: none; }
+  .warn.on { display: block; }
+  .cards.has-wifi .card.main::before, .cards.has-wifi .card.main::after { display: none; }
+  /* надпись New Year 2027 — от неё «свисает» бирка с QR */
+  #ny { position: absolute; right: 36px; top: 64px; width: 400px; text-align: center; color: #f7ecd2; }
+  #ny .ny-script { font-family: "Great Vibes", "Brush Script MT", "Segoe Script", cursive; font-size: 104px; line-height: 1; color: #fff3c8;
+                   text-shadow: 0 0 24px rgba(246,210,122,.55), 0 0 2px rgba(255,255,255,.6); white-space: nowrap; display: block; }
+  #ny .ny-year { font-family: "Cinzel", "Trajan Pro", Georgia, "Times New Roman", serif; font-weight: 600; font-size: 116px; line-height: .95;
+                 letter-spacing: .04em; margin-top: -6px;
+                 background: linear-gradient(180deg, #fff6d2 0%, #f6d27a 45%, #c58f2c 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+                 filter: drop-shadow(0 0 18px rgba(246,210,122,.45)); white-space: nowrap; display: block; }
+  #calib { position: absolute; left: 40px; top: 24px; max-width: 760px; padding: 14px 18px; border-radius: 14px; display: none;
+           background: rgba(5,12,30,.85); color: #f7ecd2; font-size: 18px; line-height: 1.4; box-shadow: inset 0 0 0 1.5px rgba(246,210,122,.6); }
+  #calib.on { display: block; }
+  body.calibrating, body.calibrating * { cursor: crosshair !important; }
+  #hint { position: absolute; left: 40px; top: 32px; color: rgba(255,255,255,.55); font-size: 18px; transition: opacity 1.2s; }
+  #status { position: absolute; left: 40px; bottom: 30px; color: rgba(255, 190, 160, .85); font-size: 17px; display: none; }
+  #status.on { display: block; }
+  #demoBadge { position: absolute; left: 40px; top: 30px; padding: 8px 16px; border-radius: 99px; background: rgba(246,210,122,.15);
+               border: 1px solid rgba(246,210,122,.5); color: var(--gold); font-size: 18px; font-weight: 600; display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="stage">
+  <div id="hint">F — полный экран · C — подогнать гирлянду под ёлку</div>
+  <div id="demoBadge">Демо: кругляшки сгенерированы для примера</div>
+  <div id="status">Нет связи с сервером — переподключаюсь…</div>
+  <div id="ny"><div class="ny-script">New Year</div><div class="ny-year">2027</div></div>
+  <div class="cards">
+    <div class="card wifi" id="wifiCard" hidden>
+      <div class="step">1</div>
+      <div class="qrbox"><img id="wifiQr" alt=""></div>
+      <div>
+        <div class="title">Подключись к Wi-Fi</div>
+        <div class="sub">Сеть <b id="wifiName"></b></div>
+      </div>
+    </div>
+    <div class="card main" id="mainCard">
+      <div class="step" id="mainStep" hidden>2</div>
+      <div class="qrbox">
+        <img id="qr" alt="">
+        <div class="qrwait" id="qrWait"><div class="spinner"></div><div id="qrWaitText">Подключаемся к интернету…</div></div>
+      </div>
+      <div class="title">Повесь себя на ёлку!</div>
+      <div class="sub">Наведи камеру телефона</div>
+      <div class="count"><b id="cnt">0</b> из <span id="max">30</span></div>
+      <div class="warn" id="warn"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+const params = new URLSearchParams(location.search);
+const DEMO = !!window.ELKA_DEMO || params.has('demo');
+
+// ================= геометрия сцены (виртуальные 1920×1080) =================
+const VW = 1920, VH = 1080;
+// дерево: в режиме фото — подгоняется под картинку (клавиша C — калибровка), без фото — рисуется кодом
+const DRAWN_TREE = { cx: 790, top: 150, bottom: 995, half: 600 };
+let TREE = { ...DRAWN_TREE };
+let TH = TREE.bottom - TREE.top;
+let MAX = 30;
+let R = 44;                          // радиус кругляшка — подбирается автоматически под размер ёлки
+let SCENE = { bg: null, img: null };  // фоновая картинка (роскошная ёлка с катком)
+const QR_POINT = { x: 1716, y: 700 }; // откуда «вылетают» новые кругляшки
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const stageEl = document.getElementById('stage');
+let W = 0, H = 0, dpr = 1, scale = 1, ox = 0, oy = 0, K = 1;
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeOutBack = t => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+
+// детерминированный псевдослучай для статичных слоёв
+function mulberry(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
+
+// ================= гирлянда и места =================
+let rows = [], slots = [], lights = [];
+
+function hwAt(y) { return TREE.half * clamp((y - TREE.top) / TH, 0, 1); }
+
+function bez(P0, C, P2, t) {
+  const u = 1 - t;
+  return { x: u * u * P0.x + 2 * u * t * C.x + t * t * P2.x, y: u * u * P0.y + 2 * u * t * C.y + t * t * P2.y };
+}
+
+function makeRows(L) {
+  return L.fr.map((f, i) => {
+    const y = TREE.top + TH * f;
+    const hw = hwAt(y) * L.wK;
+    const sag = hw * L.sag + 8;
+    const ye = y - sag * 0.5;
+    const tilt = (i % 2 ? 1 : -1) * hw * 0.05;          // лёгкий наклон — как у настоящей гирлянды
+    const P0 = { x: TREE.cx - hw, y: ye + tilt }, P2 = { x: TREE.cx + hw, y: ye - tilt }, C = { x: TREE.cx, y: ye + 2 * sag };
+    const N = 120, table = [{ t: 0, s: 0, ...P0 }];
+    let s = 0, prev = P0;
+    for (let k = 1; k <= N; k++) { const t = k / N, p = bez(P0, C, P2, t); s += Math.hypot(p.x - prev.x, p.y - prev.y); table.push({ t, s, ...p }); prev = p; }
+    return { P0, C, P2, L: s, table };
+  });
+}
+function countsFor(rows) {
+  const total = rows.reduce((a, r) => a + r.L, 0);
+  const raw = rows.map(r => r.L / total * MAX);
+  const cnt = raw.map(Math.floor);
+  let rem = MAX - cnt.reduce((a, b) => a + b, 0);
+  raw.map((v, i) => [v - cnt[i], i]).sort((a, b) => b[0] - a[0]).slice(0, rem).forEach(([, i]) => cnt[i]++);
+  return cnt;
+}
+function pointAt(row, s) {
+  const tb = row.table; let lo = 0, hi = tb.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (tb[m].s < s) lo = m; else hi = m; }
+  const a = tb[lo], b = tb[hi], k = (s - a.s) / ((b.s - a.s) || 1);
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+}
+
+// Подбираем раскладку: самые крупные кругляшки, которые помещаются на ёлку без наложений
+let LAY = null, layKey = '';
+function fitLayout() {
+  const key = JSON.stringify([TREE, MAX]);
+  if (key === layKey && LAY) return;
+  const cands = [];
+  for (const n of [4, 5, 6, 7, 8, 9]) for (const f0 of [0.12, 0.16, 0.2, 0.25]) for (const f1 of [0.8, 0.86, 0.9]) for (const sag of [0.04, 0.08, 0.12])
+    for (const wK of [0.95, 1.05, 1.15]) for (const hb of [8, 24]) {
+      const L = { fr: Array.from({ length: n }, (_, i) => f0 + (f1 - f0) * i / (n - 1)), sag, wK, hooks: [8, hb] };
+      const rows = makeRows(L), cnt = countsFor(rows);
+      const base = [];
+      rows.forEach((row, ri) => { for (let j = 0; j < cnt[ri]; j++) { const w = pointAt(row, (j + 0.5) / cnt[ri] * row.L); base.push({ x: w.x, y: w.y + L.hooks[(j + ri) % 2] }); } });
+      let md = 1e9;
+      for (let a = 0; a < base.length; a++) for (let b = a + 1; b < base.length; b++) md = Math.min(md, Math.hypot(base[a].x - base[b].x, base[a].y - base[b].y));
+      const maxY = Math.max(...base.map(p => p.y));
+      cands.push({ L, md, maxY });
+    }
+  let best = null;
+  for (let r = 60; r >= 22; r -= 1) {
+    for (const c of cands) {
+      if (c.md < 2 * r + 3 || c.maxY + 2 * r > TREE.bottom + 14) continue;
+      const score = c.md - 2 * r;
+      if (!best || score > best.score) best = { ...c, r, score };
+    }
+    if (best) break;
+  }
+  if (!best) best = { ...cands[0], r: 22 };
+  LAY = best.L; R = best.r; layKey = key;
+}
+
+function buildLayout() {
+  TH = TREE.bottom - TREE.top;
+  fitLayout();
+  rows = makeRows(LAY);
+  const cnt = countsFor(rows);
+  slots = []; lights = [];
+  const palette = [0, 1, 2, 0, 2, 1];
+  rows.forEach((row, ri) => {
+    const n = cnt[ri];
+    for (let j = 0; j < n; j++) {
+      const s = (j + 0.5) / n * row.L;
+      const w = pointAt(row, s);
+      const hook = LAY.hooks[(j + ri) % 2];
+      slots.push({ wx: w.x, wy: w.y, x: w.x, y: w.y + hook + R, hook, row: ri, phase: rand(0, Math.PI * 2), color: palette[(j + ri * 2) % palette.length] });
+    }
+    // плотная светящаяся гирлянда: лампочка каждые ~22 px, по ним бежит волна света
+    const step = 22, nb = Math.max(3, Math.round(row.L / step));
+    for (let k = 0; k <= nb; k++) {
+      const p = pointAt(row, k / nb * row.L);
+      lights.push({ x: p.x, y: p.y, c: k % 3 === 0 ? 3 : (k % 2 ? 0 : 1), wave: k * 0.32 + ri * 1.7, phase: rand(0, 6.28), sp: rand(2, 3.4), big: 0 });
+    }
+  });
+  // «редкие» огоньки на макушке, где нет кругляшков
+  for (let i = 0; i < 9; i++) {
+    const f = 0.07 + i * 0.016;
+    const y = TREE.top + TH * f, hw = hwAt(y) * 0.75;
+    lights.push({ x: TREE.cx + (i % 2 ? 1 : -1) * hw * rand(0.3, 0.9), y, c: i % 4, wave: i, phase: rand(0, 6.28), sp: rand(1.4, 2.6), big: 0 });
+  }
+}
+
+// ================= статичные слои =================
+let bgLayer, treeLayer, sprites = {};
+
+function setVirtual(c) { c.setTransform(K, 0, 0, K, dpr * ox, dpr * oy); }
+
+function buildBackground() {
+  bgLayer = makeCanvas(W * dpr, H * dpr);
+  const g = bgLayer.getContext('2d');
+  if (SCENE.img) {
+    g.fillStyle = '#050a18'; g.fillRect(0, 0, W * dpr, H * dpr);
+    setVirtual(g);
+    // фото сдвинуто вниз (SCENE.shiftY), чтобы над верхушкой было место для звезды.
+    // Сверху — размытое зеркальное продолжение неба, плавно переходящее в чёткое фото, без шва.
+    const sy = SCENE.shiftY || 0, img = SCENE.img, iw = img.naturalWidth, ih = img.naturalHeight;
+    if (sy > 0) {
+      const F = sy + 70;
+      const base = makeCanvas(W * dpr, H * dpr), bg2 = base.getContext('2d');
+      setVirtual(bg2);
+      bg2.filter = `blur(${Math.round(12 * K)}px)`;
+      bg2.drawImage(img, 0, sy, VW, VH);
+      bg2.save(); bg2.translate(0, sy); bg2.scale(1, -1);
+      bg2.drawImage(img, 0, 0, iw, ih * sy / VH, 0, 0, VW, sy);
+      bg2.restore();
+      bg2.filter = 'none';
+      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(base, 0, 0); setVirtual(g);
+      const sharp = makeCanvas(W * dpr, H * dpr), sg2 = sharp.getContext('2d');
+      setVirtual(sg2);
+      sg2.drawImage(img, 0, sy, VW, VH);
+      sg2.globalCompositeOperation = 'destination-in';
+      const rg2 = sg2.createLinearGradient(0, sy, 0, F);
+      rg2.addColorStop(0, 'rgba(0,0,0,0)'); rg2.addColorStop(1, 'rgba(0,0,0,1)');
+      sg2.fillStyle = rg2; sg2.fillRect(-2000, -2000, 6000, 6000);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sharp, 0, 0); setVirtual(g);
+      const dk = g.createLinearGradient(0, 0, 0, F);
+      dk.addColorStop(0, 'rgba(4,8,20,0.67)'); dk.addColorStop(1, 'rgba(4,8,20,0)');
+      g.fillStyle = dk; g.fillRect(-2000, -2000, 6000, F + 2000);
+    } else g.drawImage(img, 0, 0, VW, VH);
+    // лёгкое затемнение справа — чтобы надпись и QR читались на любом фоне
+    const vg = g.createLinearGradient(1300, 0, VW, 0);
+    vg.addColorStop(0, 'rgba(3,8,20,0)'); vg.addColorStop(1, 'rgba(3,8,20,0.45)');
+    g.fillStyle = vg; g.fillRect(1300, 0, VW - 1300, VH);
+    return;
+  }
+  const grad = g.createLinearGradient(0, 0, 0, H * dpr);
+  grad.addColorStop(0, '#040a1c'); grad.addColorStop(0.55, '#0a1838'); grad.addColorStop(1, '#122650');
+  g.fillStyle = grad; g.fillRect(0, 0, W * dpr, H * dpr);
+  setVirtual(g);
+  // тёплое свечение за ёлкой
+  const rg = g.createRadialGradient(TREE.cx, 560, 40, TREE.cx, 560, 760);
+  rg.addColorStop(0, 'rgba(255,196,110,0.20)'); rg.addColorStop(0.5, 'rgba(255,170,90,0.06)'); rg.addColorStop(1, 'rgba(255,170,90,0)');
+  g.fillStyle = rg; g.fillRect(-2000, -2000, 6000, 6000);
+  // далёкие размытые огни (боке)
+  const rnd = mulberry(7);
+  const cols = ['255,200,120', '255,140,120', '150,190,255', '255,230,170'];
+  for (let i = 0; i < 46; i++) {
+    const x = rnd() * VW, y = rnd() * VH * 0.8, r = 8 + rnd() * 34, c = cols[i % cols.length];
+    if (Math.abs(x - TREE.cx) < 420 && y > 150) continue;
+    const b = g.createRadialGradient(x, y, 0, x, y, r);
+    b.addColorStop(0, `rgba(${c},${0.10 + rnd() * 0.10})`); b.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = b; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  // звёзды на небе
+  for (let i = 0; i < 140; i++) {
+    g.fillStyle = `rgba(255,255,255,${0.15 + rnd() * 0.45})`;
+    g.beginPath(); g.arc(rnd() * VW * 1.4 - VW * 0.2, rnd() * VH * 0.6, rnd() * 1.4 + 0.3, 0, 7); g.fill();
+  }
+}
+
+function buildTree() {
+  treeLayer = makeCanvas(W * dpr, H * dpr);
+  const g = treeLayer.getContext('2d');
+  setVirtual(g);
+  if (SCENE.img) { drawWires(g); return; }
+  const rnd = mulberry(42);
+  const { cx, top } = TREE;
+
+  // снежный пригорок
+  g.save();
+  const sg = g.createLinearGradient(0, 960, 0, 1120);
+  sg.addColorStop(0, '#dfe9fb'); sg.addColorStop(1, '#8fa6cf');
+  g.fillStyle = sg;
+  g.beginPath(); g.moveTo(-600, 1200); g.lineTo(-600, 1035);
+  g.bezierCurveTo(200, 985, 500, 968, cx, 975); g.bezierCurveTo(1250, 982, 1700, 1000, 2600, 1030); g.lineTo(2600, 1200); g.closePath(); g.fill();
+  g.restore();
+
+  // ствол
+  const tg = g.createLinearGradient(cx - 40, 0, cx + 40, 0);
+  tg.addColorStop(0, '#3a2414'); tg.addColorStop(0.5, '#6b4323'); tg.addColorStop(1, '#2c1a0e');
+  g.fillStyle = tg; g.fillRect(cx - 38, 950, 76, 50);
+
+  // ярусы
+  const tiers = 6;
+  for (let i = tiers - 1; i >= 0; i--) {
+    const yT = top + TH * (i * 0.125);
+    const yB = top + TH * (0.235 + i * 0.153);
+    const wB = hwAt(yB) * 1.0;
+    const h = yB - yT;
+    g.save();
+    const path = new Path2D();
+    path.moveTo(cx, yT);
+    path.quadraticCurveTo(cx - wB * 0.42, yT + h * 0.55, cx - wB, yB);
+    // зубчатый низ яруса
+    const teeth = 5 + i * 2;
+    for (let k = 0; k < teeth; k++) {
+      const x0 = cx - wB + (2 * wB) * (k / teeth), x1 = cx - wB + (2 * wB) * ((k + 1) / teeth);
+      const dip = 10 + rnd() * 8;
+      path.quadraticCurveTo((x0 + x1) / 2, yB - dip - 4, x1, yB + (k % 2 ? 2 : -2));
+    }
+    path.quadraticCurveTo(cx + wB * 0.42, yT + h * 0.55, cx, yT);
+    path.closePath();
+
+    const gr = g.createLinearGradient(cx - wB, yT, cx + wB, yB);
+    gr.addColorStop(0, '#2f8a52'); gr.addColorStop(0.45, '#1a6a3d'); gr.addColorStop(1, '#0b3a22');
+    g.fillStyle = gr;
+    g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 24; g.shadowOffsetY = 10;
+    g.fill(path);
+    g.shadowColor = 'transparent';
+    g.clip(path);
+    // объём: затемнение к низу яруса
+    const vg = g.createLinearGradient(0, yT, 0, yB);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.7, 'rgba(0,0,0,0.05)'); vg.addColorStop(1, 'rgba(0,10,5,0.35)');
+    g.fillStyle = vg; g.fillRect(cx - wB - 10, yT, wB * 2 + 20, h + 20);
+    // хвоинки
+    const needles = 260 + i * 160;
+    g.lineCap = 'round';
+    for (let k = 0; k < needles; k++) {
+      const ty = rnd(), y = yT + h * (0.15 + ty * 0.85);
+      const hw = (y - yT) / h * wB;
+      const x = cx + (rnd() * 2 - 1) * hw;
+      const side = x < cx ? -1 : 1;
+      const len = 7 + rnd() * 12;
+      const light = rnd();
+      g.strokeStyle = light > 0.65 ? `rgba(120,200,130,${0.25 + rnd() * 0.2})` : `rgba(5,40,22,${0.25 + rnd() * 0.25})`;
+      g.lineWidth = 1.4 + rnd() * 1.2;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + side * len * 0.8, y + len * 0.6); g.stroke();
+    }
+    // снежок на кромке
+    g.restore();
+    g.save();
+    g.strokeStyle = 'rgba(235,245,255,0.55)'; g.lineWidth = 4; g.lineCap = 'round';
+    g.beginPath();
+    for (let k = 0; k < teeth; k++) {
+      if (rnd() < 0.45) continue;
+      const x0 = cx - wB + (2 * wB) * (k / teeth), x1 = cx - wB + (2 * wB) * ((k + 1) / teeth);
+      g.moveTo(x0 + 6, yB - 6); g.quadraticCurveTo((x0 + x1) / 2, yB - 20, x1 - 6, yB - 5);
+    }
+    g.stroke();
+    g.restore();
+  }
+
+  drawWires(g);
+  // подарки
+  drawGift(g, cx - 250, 1082, 104, 64, '#c2283a', '#f6d27a');
+  drawGift(g, cx - 145, 1084, 72, 46, '#2a6fd1', '#fff3d6');
+  drawGift(g, cx + 150, 1082, 96, 58, '#f6d27a', '#c2283a');
+  drawGift(g, cx + 250, 1084, 66, 44, '#7a3bc4', '#f6d27a');
+}
+
+function drawWires(g) {
+  // провод гирлянды
+  g.save();
+  g.lineCap = 'round';
+  rows.forEach(r => {
+    g.strokeStyle = 'rgba(40,25,5,0.5)'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(r.P0.x, r.P0.y + 2); g.quadraticCurveTo(r.C.x, r.C.y + 2, r.P2.x, r.P2.y + 2); g.stroke();
+    const wg = g.createLinearGradient(r.P0.x, 0, r.P2.x, 0);
+    wg.addColorStop(0, 'rgba(201,154,58,0.9)'); wg.addColorStop(0.5, 'rgba(255,226,150,0.95)'); wg.addColorStop(1, 'rgba(201,154,58,0.9)');
+    g.save(); g.shadowColor = 'rgba(255,200,110,0.9)'; g.shadowBlur = 14;
+    g.strokeStyle = wg; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(r.P0.x, r.P0.y); g.quadraticCurveTo(r.C.x, r.C.y, r.P2.x, r.P2.y); g.stroke();
+    g.restore();
+  });
+  // ниточки к местам
+  slots.forEach(s => {
+    g.strokeStyle = 'rgba(246,210,122,0.75)'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(s.wx, s.wy); g.lineTo(s.x, s.y - R * 0.55 - 6); g.stroke();
+  });
+  g.restore();
+
+}
+
+function drawGift(g, x, yBottom, w, h, body, ribbon) {
+  const y = yBottom - h;
+  g.save();
+  g.shadowColor = 'rgba(0,0,0,0.4)'; g.shadowBlur = 16; g.shadowOffsetY = 6;
+  const bg = g.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+  bg.addColorStop(0, body); bg.addColorStop(1, shade(body, -0.35));
+  g.fillStyle = bg; g.fillRect(x - w / 2, y, w, h);
+  g.shadowColor = 'transparent';
+  g.fillStyle = shade(body, 0.12); g.fillRect(x - w / 2 - 5, y - 4, w + 10, 18);
+  g.fillStyle = ribbon; g.fillRect(x - 7, y - 4, 14, h + 4); g.fillRect(x - w / 2, y + h * 0.42, w, 10);
+  g.beginPath(); g.ellipse(x - 15, y - 12, 17, 10, -0.5, 0, 7); g.ellipse(x + 15, y - 12, 17, 10, 0.5, 0, 7); g.fill();
+  g.restore();
+}
+
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = n >> 16, g2 = (n >> 8) & 255, b = n & 255;
+  const f = v => clamp(Math.round(amt < 0 ? v * (1 + amt) : v + (255 - v) * amt), 0, 255);
+  return `rgb(${f(r)},${f(g2)},${f(b)})`;
+}
+
+function buildSprites() {
+  const k = K;
+  // мягкое свечение
+  const glow = (rgb, rad) => {
+    const c = makeCanvas(rad * 2 * k, rad * 2 * k), g = c.getContext('2d');
+    const gr = g.createRadialGradient(c.width / 2, c.height / 2, 0, c.width / 2, c.height / 2, c.width / 2);
+    gr.addColorStop(0, `rgba(${rgb},0.9)`); gr.addColorStop(0.25, `rgba(${rgb},0.35)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+    c.rad = rad; return c;
+  };
+  sprites.lightGlow = ['255,196,92', '255,214,140', '255,170,70', '255,244,214'].map(c => glow(c, 22));
+  sprites.wireGlow = glow('255,200,110', 40);
+  sprites.ornGlow = glow('255,200,110', R * 2.4);
+  sprites.starGlow = glow('255,210,110', 260);
+  sprites.sparkle = glow('255,240,200', 10);
+
+  // оправа кругляшка: широкое золотое кольцо с гранями, жемчужинки, корона-колпачок и блик стекла
+  {
+    const pad = 26, size = (R + pad) * 2;
+    const c = makeCanvas(size * k, size * k), g = c.getContext('2d');
+    g.scale(k, k);
+    const m = size / 2, rw = Math.max(6, R * 0.16);
+    const gold = (x0, y0, x1, y1) => {
+      const gr = g.createLinearGradient(x0, y0, x1, y1);
+      gr.addColorStop(0, '#fff6d6'); gr.addColorStop(0.18, '#f3cf73'); gr.addColorStop(0.42, '#a8731f');
+      gr.addColorStop(0.62, '#f8dc8c'); gr.addColorStop(0.82, '#8a5c16'); gr.addColorStop(1, '#f1cc6e');
+      return gr;
+    };
+    // золотая «внутренняя тень» по краю видео — картинка как будто утоплена в золото
+    const ig = g.createRadialGradient(m, m, R * 0.62, m, m, R);
+    ig.addColorStop(0, 'rgba(120,80,20,0)'); ig.addColorStop(1, 'rgba(150,100,25,0.55)');
+    g.fillStyle = ig; g.beginPath(); g.arc(m, m, R, 0, 7); g.fill();
+    // основное кольцо
+    g.strokeStyle = gold(m - R, m - R, m + R, m + R); g.lineWidth = rw;
+    g.beginPath(); g.arc(m, m, R + rw * 0.3, 0, 7); g.stroke();
+    // тонкие кромки
+    g.strokeStyle = 'rgba(255,248,220,0.9)'; g.lineWidth = 1.2;
+    g.beginPath(); g.arc(m, m, R + rw * 0.8, 0, 7); g.stroke();
+    g.strokeStyle = 'rgba(70,45,10,0.75)'; g.lineWidth = 1.4;
+    g.beginPath(); g.arc(m, m, R - rw * 0.2, 0, 7); g.stroke();
+    // жемчужинки по кольцу
+    const beads = Math.round(R * 0.62);
+    for (let i = 0; i < beads; i++) {
+      const a = i / beads * Math.PI * 2, x = m + Math.cos(a) * (R + rw * 0.3), y = m + Math.sin(a) * (R + rw * 0.3);
+      const bg2 = g.createRadialGradient(x - 0.8, y - 0.8, 0, x, y, rw * 0.32);
+      bg2.addColorStop(0, '#fffbe8'); bg2.addColorStop(1, '#c8962e');
+      g.fillStyle = bg2; g.beginPath(); g.arc(x, y, rw * 0.26, 0, 7); g.fill();
+    }
+    // блик стекла
+    const hl = g.createRadialGradient(m - R * 0.42, m - R * 0.5, 0, m - R * 0.42, m - R * 0.5, R * 0.85);
+    hl.addColorStop(0, 'rgba(255,250,235,0.42)'); hl.addColorStop(0.5, 'rgba(255,240,210,0.08)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = hl; g.beginPath(); g.arc(m, m, R - 2, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 2; g.lineCap = 'round';
+    g.beginPath(); g.arc(m, m, R * 0.8, Math.PI * 1.08, Math.PI * 1.38); g.stroke();
+    // колпачок-корона
+    const cw = Math.max(16, R * 0.42), ch = Math.max(9, R * 0.22), cy = m - R - rw * 0.6 - ch;
+    g.fillStyle = gold(m - cw / 2, cy, m + cw / 2, cy + ch);
+    g.beginPath();
+    g.moveTo(m - cw / 2, cy + ch);
+    for (let i = 0; i <= 4; i++) { const x = m - cw / 2 + cw * i / 4; g.lineTo(x, i % 2 ? cy + ch * 0.35 : cy); }
+    g.lineTo(m + cw / 2, cy + ch); g.closePath(); g.fill();
+    g.fillRect(m - cw / 2 - 1.5, cy + ch - 2, cw + 3, 4);
+    g.strokeStyle = '#f3cf73'; g.lineWidth = 1.8;
+    g.beginPath(); g.arc(m, cy - 3, 4, 0, 7); g.stroke();
+    c.half = m; sprites.rim = c;
+  }
+
+  // пустые места — классические шарики
+  const baubleColors = [['#fff0c2', '#e0ae4c', '#6e4a0c'], ['#fbe3c4', '#c98f5a', '#5a3517'], ['#f7f1e3', '#cdbb94', '#5f5544']];
+  sprites.baubles = baubleColors.map(([l, m2, d]) => {
+    const r = R * 0.5, pad = 8, size = (r + pad) * 2;
+    const c = makeCanvas(size * k, size * k), g = c.getContext('2d');
+    g.scale(k, k);
+    const m = size / 2;
+    const gr = g.createRadialGradient(m - r * 0.4, m - r * 0.45, 1, m, m, r);
+    gr.addColorStop(0, l); gr.addColorStop(0.55, m2); gr.addColorStop(1, d);
+    g.fillStyle = gr; g.beginPath(); g.arc(m, m, r, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.ellipse(m - r * 0.38, m - r * 0.42, r * 0.22, r * 0.13, -0.6, 0, 7); g.fill();
+    g.fillStyle = '#d9b25a'; g.fillRect(m - 4, m - r - 4, 8, 6);
+    c.half = m; c.r = r; return c;
+  });
+
+  // звезда
+  {
+    const ro = 66, ri = 28, pad = 10, size = (ro + pad) * 2;
+    const c = makeCanvas(size * k, size * k), g = c.getContext('2d');
+    g.scale(k, k);
+    const m = size / 2;
+    const pts = [];
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? ri : ro; pts.push([m + Math.cos(a) * rr, m + Math.sin(a) * rr]); }
+    // грани — светлые и тёмные треугольники
+    for (let i = 0; i < 10; i++) {
+      const a = pts[i], b = pts[(i + 1) % 10];
+      g.fillStyle = i % 2 ? '#e0a232' : '#ffe58f';
+      if (i >= 4 && i <= 7) g.fillStyle = i % 2 ? '#c8861f' : '#f7cf63';
+      g.beginPath(); g.moveTo(m, m); g.lineTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.closePath(); g.fill();
+    }
+    g.strokeStyle = '#fff4c9'; g.lineWidth = 2.2; g.lineJoin = 'round';
+    g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.stroke();
+    const cg = g.createRadialGradient(m, m, 0, m, m, ri);
+    cg.addColorStop(0, 'rgba(255,255,255,0.95)'); cg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = cg; g.beginPath(); g.arc(m, m, ri, 0, 7); g.fill();
+    c.half = m; sprites.star = c;
+  }
+}
+
+function drawSprite(sp, x, y, s = 1, alpha = 1) {
+  const w = sp.width / K * s, h = sp.height / K * s;
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(sp, x - w / 2, y - h / 2, w, h);
+  ctx.globalAlpha = 1;
+}
+
+// ================= снег и искры =================
+let snow = [];
+function initSnow() {
+  snow = [];
+  for (let i = 0; i < 230; i++) {
+    const front = i < 50;
+    snow.push({ x: rand(-100, VW + 100), y: rand(-50, VH), r: front ? rand(2.2, 4.2) : rand(0.8, 2.2), v: front ? rand(40, 70) : rand(15, 40),
+                drift: rand(8, 26), ph: rand(0, 6.28), front, a: front ? rand(0.55, 0.9) : rand(0.3, 0.7) });
+  }
+}
+function drawSnow(dt, t, front) {
+  ctx.fillStyle = '#fff';
+  const x0 = -ox / scale - 60, x1 = (W - ox) / scale + 60, y1 = (H - oy) / scale + 20, y0 = -oy / scale - 20;
+  for (const f of snow) {
+    if (f.front !== front) continue;
+    f.y += f.v * dt;
+    if (f.y > y1) { f.y = y0; f.x = rand(x0, x1); }
+    const x = f.x + Math.sin(t * 0.6 + f.ph) * f.drift;
+    ctx.globalAlpha = f.a;
+    ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+let sparks = [];
+function burst(x, y, n, power = 1) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2), v = rand(60, 260) * power;
+    sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: rand(0.6, 1.3), age: 0, s: rand(0.6, 1.4) });
+  }
+}
+function drawSparks(dt) {
+  ctx.globalCompositeOperation = 'lighter';
+  sparks = sparks.filter(p => (p.age += dt) < p.life);
+  for (const p of sparks) {
+    p.vy += 120 * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt;
+    const k = 1 - p.age / p.life;
+    drawSprite(sprites.sparkle, p.x, p.y, p.s * (0.6 + k), k);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+// ================= кругляшки =================
+const items = new Map(); // id -> item
+let starFlash = 0;
+
+function addItem(data, { animate = true } = {}) {
+  if (items.has(data.id)) return;
+  const img = new Image();
+  const it = { ...data, img, ready: false, state: animate ? 'pending' : 'hanging', t0: performance.now() / 1000, phase: rand(0, 50) };
+  items.set(data.id, it);
+  img.onload = () => {
+    it.ready = true;
+    if (it.state === 'pending') { it.state = 'flying'; it.t0 = performance.now() / 1000; }
+    updateCount();
+  };
+  img.onerror = () => { items.delete(data.id); updateCount(); };
+  img.src = data.src || `/media/${data.id}.jpg`;
+}
+function removeItem(id) {
+  const it = items.get(id);
+  if (!it) return;
+  it.state = 'leaving'; it.t0 = performance.now() / 1000;
+}
+function updateCount() {
+  let n = 0;
+  for (const it of items.values()) if (it.state !== 'leaving') n++;
+  document.getElementById('cnt').textContent = Math.min(n, MAX);
+}
+
+function frameRect(it, t) {
+  const n = it.frames;
+  const period = Math.max(1, 2 * (n - 1));
+  const k = Math.floor((t + it.phase) * it.fps) % period;
+  const idx = n <= 1 ? 0 : (k < n ? k : period - k);
+  return [(idx % it.cols) * it.size, Math.floor(idx / it.cols) * it.size, it.size, it.size];
+}
+
+function drawVideoCircle(it, x, y, s, t, alpha = 1) {
+  const r = R * s;
+  ctx.globalAlpha = alpha * 0.55;
+  drawSprite(sprites.ornGlow, x, y, s);
+  ctx.globalAlpha = alpha;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = '#10203a'; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  if (it.ready) { const [sx, sy, sw, sh] = frameRect(it, t); ctx.drawImage(it.img, sx, sy, sw, sh, x - r, y - r, r * 2, r * 2); }
+  ctx.restore();
+  drawSprite(sprites.rim, x, y, s, alpha);
+}
+
+function drawSlots(t) {
+  const occupied = new Map();
+  for (const it of items.values()) if (it.state === 'hanging') occupied.set(it.slot, it);
+  const pendingSlots = new Set([...items.values()].filter(i => i.state === 'flying' || i.state === 'pending').map(i => i.slot));
+
+  slots.forEach((s, i) => {
+    const sway = Math.sin(t * 1.1 + s.phase) * 1.6;
+    const it = occupied.get(i);
+    if (it) { drawVideoCircle(it, s.x + sway, s.y, 1, t); return; }
+    // пустое место — шарик
+    const b = sprites.baubles[s.color];
+    drawSprite(b, s.x + sway * 0.6, s.y - R + b.r + 4, 1, pendingSlots.has(i) ? 0.5 : 1);
+  });
+  // уходящие кругляшки (удалены или заменены) — плавно сжимаются
+  for (const it of [...items.values()]) {
+    if (it.state !== 'leaving') continue;
+    const s = slots[it.slot];
+    const k = clamp((t - it.t0) / 0.45, 0, 1);
+    if (s) drawVideoCircle(it, s.x, s.y, 1 - k * 0.8, t, 1 - k);
+    if (k >= 1) { items.delete(it.id); updateCount(); }
+  }
+}
+
+function drawFlying(t) {
+  for (const it of items.values()) {
+    if (it.state !== 'flying') continue;
+    const s = slots[it.slot];
+    if (!s) { it.state = 'hanging'; continue; }
+    const dur = 1.9;
+    const k = clamp((t - it.t0) / dur, 0, 1);
+    const e = ease(k);
+    const P0 = QR_POINT, P2 = { x: s.x, y: s.y }, C = { x: (P0.x + P2.x) / 2 + 80, y: Math.min(P0.y, P2.y) - 260 };
+    const p = bez(P0, C, P2, e);
+    const sc = 0.35 + 1.3 * Math.sin(Math.PI * e) * 0.5 + 0.65 * e;
+    if (Math.random() < 0.8) sparks.push({ x: p.x + rand(-10, 10), y: p.y + rand(-10, 10), vx: rand(-30, 30), vy: rand(-20, 30), life: rand(0.4, 0.9), age: 0, s: rand(0.4, 1) });
+    drawVideoCircle(it, p.x, p.y, Math.max(0.35, k < 1 ? sc : 1), t);
+    if (k >= 1) {
+      // если на этом месте висел старый кругляшок — снимаем его
+      for (const o of items.values()) if (o !== it && o.slot === it.slot && o.state === 'hanging') { o.state = 'leaving'; o.t0 = t; }
+      it.state = 'hanging';
+      burst(s.x, s.y, 34, 1);
+      starFlash = 1;
+      updateCount();
+    }
+  }
+}
+
+function drawLights(t) {
+  // гирлянда горит: тёплое свечение + бегущая волна яркости + лёгкое мерцание каждой лампочки
+  ctx.globalCompositeOperation = 'lighter';
+  for (const l of lights) {
+    const wave = 0.5 + 0.5 * Math.sin(t * 2.4 - l.wave);
+    const tw = 0.75 + 0.25 * Math.sin(t * l.sp + l.phase);
+    const k = (0.55 + 0.45 * wave) * tw;
+    drawSprite(sprites.lightGlow[l.c], l.x, l.y, 0.75 + k * 0.65, 0.55 + k * 0.45);
+    if (wave > 0.85) drawSprite(sprites.wireGlow, l.x, l.y, 0.6, (wave - 0.85) * 2.2);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  for (const l of lights) {
+    ctx.fillStyle = ['#ffe9a8', '#fff1c9', '#ffd27a', '#fffaf0'][l.c];
+    ctx.beginPath(); ctx.arc(l.x, l.y, 2.8, 0, 7); ctx.fill();
+  }
+}
+
+function drawStar(t, dt) {
+  const x = TREE.cx, y = TREE.top - 22;
+  starFlash = Math.max(0, starFlash - dt * 0.6);
+  const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
+  ctx.globalCompositeOperation = 'lighter';
+  // лучи
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(t * 0.12);
+  const rays = 14;
+  for (let i = 0; i < rays; i++) {
+    const len = (i % 2 ? 150 : 240) * (1 + starFlash * 0.6) * (0.85 + 0.15 * Math.sin(t * 1.7 + i));
+    const gr = ctx.createLinearGradient(0, 0, len, 0);
+    gr.addColorStop(0, `rgba(255,220,140,${0.32 + starFlash * 0.3})`); gr.addColorStop(1, 'rgba(255,220,140,0)');
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(len, 0); ctx.lineTo(0, 5); ctx.closePath(); ctx.fill();
+    ctx.rotate(Math.PI * 2 / rays);
+  }
+  ctx.restore();
+  drawSprite(sprites.starGlow, x, y, 0.85 + pulse * 0.2 + starFlash * 0.5, 0.55 + pulse * 0.3 + starFlash * 0.3);
+  ctx.globalCompositeOperation = 'source-over';
+  drawSprite(sprites.star, x, y, 1 + pulse * 0.035 + starFlash * 0.12);
+  ctx.globalCompositeOperation = 'lighter';
+  // искорки вокруг звезды
+  for (let i = 0; i < 6; i++) {
+    const a = t * 0.8 + i * 1.047, rr = 90 + 18 * Math.sin(t * 1.3 + i);
+    const tw = 0.5 + 0.5 * Math.sin(t * 3 + i * 2);
+    drawSprite(sprites.sparkle, x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.75, 0.6 + tw, tw);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+// ================= цикл отрисовки =================
+let lastT = performance.now() / 1000;
+function frame() {
+  const t = performance.now() / 1000;
+  const dt = Math.min(0.05, t - lastT); lastT = t;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(bgLayer, 0, 0);
+  setVirtual(ctx);
+  if (!SCENE.img) drawSnow(dt, t, false);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(treeLayer, 0, 0);
+  setVirtual(ctx);
+  drawLights(t);
+  drawSlots(t);
+  drawStar(t, dt);
+  drawFlying(t);
+  drawSparks(dt);
+  drawSnow(dt, t, true);
+  drawCalib();
+  requestAnimationFrame(frame);
+}
+
+function resize() {
+  W = window.innerWidth; H = window.innerHeight;
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  scale = Math.min(W / VW, H / VH);
+  ox = (W - VW * scale) / 2; oy = (H - VH * scale) / 2;
+  K = dpr * scale;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  stageEl.style.transform = `translate(${ox}px, ${oy}px) scale(${scale})`;
+  buildSprites(); buildBackground(); buildTree();
+}
+
+// ================= QR и настройки =================
+function applyConfig(c) {
+  if (c.max && c.max !== MAX) { MAX = c.max; buildLayout(); resize(); }
+  document.getElementById('max').textContent = MAX;
+  const wait = document.getElementById('qrWait'), warn = document.getElementById('warn');
+  const qr = document.getElementById('qr');
+  if (c.mode === 'online' && c.tunnel === 'starting') {
+    wait.classList.add('on'); document.getElementById('qrWaitText').textContent = 'Подключаемся к интернету…';
+  } else {
+    wait.classList.remove('on');
+    qr.src = '/api/qr.svg?style=festive&type=phone&u=' + encodeURIComponent(c.phoneUrl);
+  }
+  warn.classList.toggle('on', c.mode === 'online' && c.tunnel === 'missing');
+  warn.textContent = 'Интернет-туннель не запущен: QR работает только в этой Wi-Fi сети';
+  const wifi = document.getElementById('wifiCard');
+  document.querySelector('.cards').classList.toggle('has-wifi', !!c.wifi);
+  if (c.wifi) {
+    wifi.hidden = false; document.getElementById('mainStep').hidden = false;
+    document.getElementById('wifiName').textContent = '«' + c.wifi.ssid + '»';
+    document.getElementById('wifiQr').src = '/api/qr.svg?style=festive&type=wifi&s=' + encodeURIComponent(c.wifi.ssid);
+  } else { wifi.hidden = true; document.getElementById('mainStep').hidden = true; }
+}
+
+async function connect() {
+  const status = document.getElementById('status');
+  try {
+    const [c, list] = await Promise.all([fetch('/api/config').then(r => r.json()), fetch('/api/items').then(r => r.json())]);
+    applyConfig(c);
+    for (const it of list.items) addItem(it, { animate: false });
+    fetch('/api/scene').then(r => r.json()).then(loadScene).catch(() => {});
+  } catch { status.classList.add('on'); setTimeout(connect, 3000); return; }
+
+  const es = new EventSource('/api/events');
+  es.addEventListener('open', () => status.classList.remove('on'));
+  es.addEventListener('error', () => status.classList.add('on'));
+  es.addEventListener('config', e => applyConfig(JSON.parse(e.data)));
+  es.addEventListener('add', e => { const d = JSON.parse(e.data); addItem(d.item, { animate: true }); });
+  es.addEventListener('remove', e => removeItem(JSON.parse(e.data).id));
+  es.addEventListener('clear', () => { for (const id of items.keys()) removeItem(id); });
+  // после переподключения сверяем список (могли пропустить события)
+  es.addEventListener('open', async () => {
+    try {
+      const list = await fetch('/api/items').then(r => r.json());
+      const ids = new Set(list.items.map(i => i.id));
+      for (const [id, it] of items) if (!ids.has(id) && it.state === 'hanging') removeItem(id);
+      for (const it of list.items) addItem(it, { animate: false });
+    } catch {}
+  });
+}
+
+// ================= демо-режим (без сервера) =================
+function demoSprite(i) {
+  const cols = 4, rows2 = 3, frames = 12, size = 160;
+  const c = makeCanvas(cols * size, rows2 * size), g = c.getContext('2d');
+  const hues = [8, 32, 200, 280, 150, 340, 48, 190];
+  const faces = ['😄', '🥳', '😎', '🤩', '😘', '🎅', '😂', '🤗', '😜', '🦌', '⛄', '😇'];
+  const hue = hues[i % hues.length], face = faces[i % faces.length];
+  for (let f = 0; f < frames; f++) {
+    const x = (f % cols) * size, y = Math.floor(f / cols) * size, k = f / (frames - 1);
+    const gr = g.createLinearGradient(x, y, x + size, y + size);
+    gr.addColorStop(0, `hsl(${hue},70%,62%)`); gr.addColorStop(1, `hsl(${(hue + 40) % 360},65%,38%)`);
+    g.fillStyle = gr; g.fillRect(x, y, size, size);
+    g.save(); g.translate(x + size / 2, y + size / 2 + 6 - Math.sin(k * Math.PI) * 10);
+    g.rotate((k - 0.5) * 0.5);
+    g.font = '104px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(face, 0, 4);
+    g.restore();
+  }
+  return { src: c.toDataURL('image/jpeg', 0.85), cols, rows: rows2, frames, fps: 8, size };
+}
+function startDemo() {
+  if (window.ELKA_DEMO_BG) loadScene({ bg: window.ELKA_DEMO_BG, tree: window.ELKA_DEMO_TREE });
+  else if (!window.ELKA_DEMO) fetch('/api/scene').then(r => r.json()).then(loadScene).catch(() => {});
+  document.getElementById('demoBadge').style.display = 'block';
+  document.getElementById('hint').style.display = 'none';
+  applyConfig({ mode: 'offline', phoneUrl: '', max: MAX, wifi: null });
+  if (window.ELKA_DEMO_QR) document.getElementById('qr').src = window.ELKA_DEMO_QR;
+  const order = []; let step = 37; for (let i = 0; i < MAX; i++) order.push((i * step) % MAX);
+  let n = 0;
+  for (; n < Math.round(MAX * 0.6); n++) addItem({ id: 'd' + n, slot: order[n], ...demoSprite(n) }, { animate: false });
+  setInterval(() => {
+    const slot = order[n % MAX];
+    addItem({ id: 'd' + n, slot, ...demoSprite(n) }, { animate: true });
+    n++;
+  }, 3500);
+}
+
+// ================= полный экран, курсор =================
+function toggleFs() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); else document.exitFullscreen?.(); }
+window.addEventListener('dblclick', toggleFs);
+window.addEventListener('keydown', e => {
+  if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') toggleFs();
+  if (e.key === 'c' || e.key === 'C' || e.key === 'с' || e.key === 'С') toggleCalib();
+});
+let idleTimer;
+window.addEventListener('mousemove', () => { document.body.classList.remove('idle'); clearTimeout(idleTimer); idleTimer = setTimeout(() => document.body.classList.add('idle'), 2500); });
+setTimeout(() => { document.getElementById('hint').style.opacity = 0; }, 9000);
+
+// ================= фон-картинка и калибровка ёлки =================
+const PHOTO_TREE = { cx: 754, top: 107, bottom: 960, half: 255 };
+function applyTree(t) {
+  TREE = { cx: +t.cx, top: +t.top, bottom: +t.bottom, half: +t.half };
+  buildLayout(); resize();
+}
+function loadScene(sc) {
+  if (!sc || !sc.bg) return;
+  const img = new Image();
+  img.onload = () => { SCENE.img = img; SCENE.shiftY = +sc.shiftY || 0; applyTree(sc.tree || PHOTO_TREE); };
+  img.onerror = () => console.warn('Фон не загрузился, рисую ёлку сама:', sc.bg);
+  img.src = sc.bg;
+}
+
+// Калибровка: клавиша C — перетащите верхушку и края основания ёлки, чтобы гирлянда легла точно на дерево
+let calib = null;
+const calibEl = document.createElement('div');
+calibEl.id = 'calib';
+calibEl.innerHTML = '<b>Калибровка ёлки</b> — перетащите золотые точки: верхушку и края основания. Отпустите — гирлянда перестроится и сохранится. <b>C</b> — выйти.';
+stageEl.appendChild(calibEl);
+function toVirtual(e) { return { x: (e.clientX - ox) / scale, y: (e.clientY - oy) / scale }; }
+function handles() {
+  return { apex: { x: TREE.cx, y: TREE.top }, left: { x: TREE.cx - TREE.half, y: TREE.bottom }, right: { x: TREE.cx + TREE.half, y: TREE.bottom } };
+}
+function drawCalib() {
+  if (!calib) return;
+  const h = handles();
+  ctx.save();
+  ctx.strokeStyle = 'rgba(246,210,122,0.9)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+  ctx.beginPath(); ctx.moveTo(h.apex.x, h.apex.y); ctx.lineTo(h.left.x, h.left.y); ctx.lineTo(h.right.x, h.right.y); ctx.closePath(); ctx.stroke();
+  ctx.setLineDash([]);
+  for (const k of ['apex', 'left', 'right']) {
+    ctx.fillStyle = calib.drag === k ? '#fff' : '#f6d27a';
+    ctx.beginPath(); ctx.arc(h[k].x, h[k].y, 14, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#3b2a07'; ctx.lineWidth = 3; ctx.stroke();
+  }
+  ctx.restore();
+}
+function toggleCalib() {
+  calib = calib ? null : { drag: null };
+  calibEl.classList.toggle('on', !!calib);
+  document.body.classList.toggle('calibrating', !!calib);
+}
+window.addEventListener('pointerdown', e => {
+  if (!calib) return;
+  const p = toVirtual(e), h = handles();
+  for (const k of ['apex', 'left', 'right']) if (Math.hypot(p.x - h[k].x, p.y - h[k].y) < 40) calib.drag = k;
+});
+window.addEventListener('pointermove', e => {
+  if (!calib || !calib.drag) return;
+  const p = toVirtual(e);
+  if (calib.drag === 'apex') { TREE.cx = Math.round(p.x); TREE.top = Math.round(Math.min(p.y, TREE.bottom - 200)); }
+  else { TREE.half = Math.round(clamp(Math.abs(p.x - TREE.cx), 120, 900)); TREE.bottom = Math.round(Math.max(p.y, TREE.top + 200)); }
+  TH = TREE.bottom - TREE.top;
+});
+window.addEventListener('pointerup', async () => {
+  if (!calib || !calib.drag) return;
+  calib.drag = null;
+  buildLayout(); buildTree();
+  if (!DEMO) { try { await fetch('/api/scene', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tree: TREE }) }); } catch {} }
+});
+
+// ================= надпись New Year 2027: подгоняем размер, если шрифт не загрузился =================
+function fitNy() {
+  for (const [sel, max] of [['.ny-script', 104], ['.ny-year', 116]]) {
+    const el = document.querySelector(sel);
+    let fs = max; el.style.fontSize = fs + 'px';
+    while (el.scrollWidth > 400 && fs > 40) { fs -= 4; el.style.fontSize = fs + 'px'; }
+  }
+}
+fitNy();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNy);
+
+window.__elkaDebug = () => ({ R, TREE, slots: slots.map(s => ({ x: s.x, y: s.y, wx: s.wx, wy: s.wy })), rows: rows.map(r => ({ P0: r.P0, C: r.C, P2: r.P2 })), lights: lights.map(l => ({ x: l.x, y: l.y })) });
+
+// ================= старт =================
+buildLayout();
+resize();
+initSnow();
+window.addEventListener('resize', resize);
+requestAnimationFrame(frame);
+if (DEMO) startDemo(); else connect();
+})();
+</script>
+</body>
+</html>

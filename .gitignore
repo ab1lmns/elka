@@ -1,0 +1,15 @@
+# Кругляшки гостей и раскладка (создаются сервером)
+data/
+
+# Локальные HTTPS-сертификаты и ключи
+certs/
+
+# Туннель Cloudflare, который кладут в папку проекта
+cloudflared
+cloudflared.exe
+
+node_modules/
+.env
+.env.*
+*.log
+.DS_Store

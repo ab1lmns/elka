@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ёлка — админка</title>
+<style>
+  :root { --bg: #0b1428; --card: #13203d; --line: #24345a; --text: #eef1f7; --muted: #9aa8c4; --gold: #f6d27a; --red: #e45757; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+  button, input { font-family: inherit; }
+  header { position: sticky; top: 0; z-index: 2; background: rgba(11,20,40,.95); border-bottom: 1px solid var(--line); padding: 14px 20px;
+           display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  h1 { margin: 0; font-size: 20px; }
+  .meta { color: var(--muted); font-size: 14px; }
+  .meta a { color: var(--gold); word-break: break-all; }
+  main { padding: 20px; max-width: 1200px; margin: 0 auto; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 14px; }
+  .it { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; text-align: center; }
+  .thumb { width: 100%; aspect-ratio: 1; border-radius: 50%; background-color: #000; background-repeat: no-repeat; margin-bottom: 8px; box-shadow: 0 0 0 3px rgba(246,210,122,.6); }
+  .it small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  button { border: 0; border-radius: 10px; padding: 9px 14px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .del { width: 100%; background: rgba(228,87,87,.15); color: #ffb3b3; }
+  .del:hover { background: var(--red); color: #fff; }
+  .clear { background: var(--red); color: #fff; }
+  .login { max-width: 340px; margin: 18vh auto; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 26px; text-align: center; }
+  .login input { width: 100%; font-size: 26px; text-align: center; letter-spacing: .3em; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: #0b1428; color: var(--text); margin: 14px 0; }
+  .login button { width: 100%; background: var(--gold); color: #2c1e04; font-size: 17px; padding: 12px; }
+  .err { color: #ffb3b3; min-height: 20px; font-size: 14px; }
+  .empty { color: var(--muted); text-align: center; padding: 60px 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="login" id="login">
+  <h1>Админка ёлки</h1>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+  <button id="enter">Войти</button>
+  <div class="err" id="loginErr"></div>
+</div>
+
+<div id="panel" hidden>
+  <header>
+    <div>
+      <h1>🎄 Кругляшки: <span id="cnt">0</span> из <span id="max">60</span></h1>
+      <div class="meta" id="meta"></div>
+    </div>
+    <button class="clear" id="clearBtn">Очистить ёлку</button>
+  </header>
+  <main>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" hidden>Пока пусто — ждём первых гостей ✨</div>
+  </main>
+</div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+let pin = sessionStorage.getItem('elkaPin') || '';
+let shown = '';
+
+async function post(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, ...body }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Ошибка ' + r.status);
+  return d;
+}
+
+async function login() {
+  pin = $('pin').value.trim() || pin;
+  try {
+    await post('/api/admin/check', {});
+    try { sessionStorage.setItem('elkaPin', pin); } catch {}
+    $('login').hidden = true; $('panel').hidden = false;
+    refresh(); setInterval(refresh, 3000);
+  } catch (e) { $('loginErr').textContent = e.message; }
+}
+
+async function refresh() {
+  try {
+    const [cfg, list] = await Promise.all([fetch('/api/config').then(r => r.json()), fetch('/api/items').then(r => r.json())]);
+    $('max').textContent = list.max;
+    $('cnt').textContent = list.items.length;
+    $('meta').innerHTML = (cfg.mode === 'online' ? 'Режим: с интернетом' : 'Режим: без интернета') +
+      ' · Ссылка для гостей: <a target="_blank" href="' + cfg.phoneUrl + '">' + cfg.phoneUrl + '</a>';
+    const items = [...list.items].sort((a, b) => b.createdAt - a.createdAt);
+    const key = items.map(i => i.id).join(',');
+    if (key === shown) return;
+    shown = key;
+    $('empty').hidden = items.length > 0;
+    $('grid').innerHTML = '';
+    for (const it of items) {
+      const el = document.createElement('div');
+      el.className = 'it';
+      const th = document.createElement('div');
+      th.className = 'thumb';
+      th.style.backgroundImage = `url(/media/${it.id}.jpg)`;
+      th.style.backgroundSize = `${it.cols * 100}% ${it.rows * 100}%`;
+      th.style.backgroundPosition = '0 0';
+      // лёгкая анимация превью
+      let f = 0;
+      th.addEventListener('mouseenter', () => { th._t = setInterval(() => { f = (f + 1) % it.frames;
+        th.style.backgroundPosition = `${(f % it.cols) / Math.max(1, it.cols - 1) * 100}% ${Math.floor(f / it.cols) / Math.max(1, it.rows - 1) * 100}%`; }, 1000 / it.fps); });
+      th.addEventListener('mouseleave', () => clearInterval(th._t));
+      const time = new Date(it.createdAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      const sm = document.createElement('small'); sm.textContent = time + ' · место ' + (it.slot + 1);
+      const del = document.createElement('button'); del.className = 'del'; del.textContent = 'Убрать';
+      del.onclick = async () => { if (!confirm('Убрать этот кругляшок с ёлки?')) return; try { await post('/api/admin/delete', { id: it.id }); refresh(); } catch (e) { alert(e.message); } };
+      el.append(th, sm, del);
+      $('grid').appendChild(el);
+    }
+  } catch {}
+}
+
+$('enter').onclick = login;
+$('pin').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+$('clearBtn').onclick = async () => {
+  if (!confirm('Убрать ВСЕ кругляшки с ёлки? Это нельзя отменить.')) return;
+  try { await post('/api/admin/clear', {}); refresh(); } catch (e) { alert(e.message); }
+};
+if (pin) login();
+})();
+</script>
+</body>
+</html>
