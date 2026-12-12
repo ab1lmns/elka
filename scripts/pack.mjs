@@ -50,7 +50,7 @@ fs.rmSync('release', { recursive: true, force: true })
 fs.mkdirSync(`${OUT}/node`, { recursive: true })
 fs.mkdirSync(`${OUT}/bin`, { recursive: true })
 for (const d of ['server', 'public']) fs.cpSync(d, `${OUT}/${d}`, { recursive: true, filter: (f) => !f.endsWith('.DS_Store') })
-for (const f of ['START-WINDOWS.bat', 'START-MAC.command', 'INSTRUKCIYA.txt', 'tunnel.json']) fs.cpSync(`release-files/${f}`, `${OUT}/${f}`)
+for (const f of ['START-WINDOWS.bat', 'START-MAC.command', 'INSTRUKCIYA.txt', 'PROMPT-DLYA-NEIROSETI.txt', 'tunnel.json']) fs.cpSync(`release-files/${f}`, `${OUT}/${f}`)
 execFileSync('unzip', ['-qjo', nodeZip, `${nodeName}/node.exe`, `${nodeName}/LICENSE`, '-d', `${OUT}/node`])
 fs.cpSync(cfExe, `${OUT}/bin/cloudflared.exe`)
 
