@@ -13,3 +13,13 @@ node_modules/
 .env.*
 *.log
 .DS_Store
+
+# Токен туннеля game2 — секрет
+release-files/tunnel.json
+
+# Сборка архива
+release/
+.cache/
+
+# Исходник заставки (в игре — public/intro.mp4)
+/*.mp4

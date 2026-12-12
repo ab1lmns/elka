@@ -7,7 +7,7 @@ rem === Настройки Wi-Fi зала (необязательно) ===
 rem Если заполнить, на экране появится второй QR: «подключись к Wi-Fi».
 set WIFI_SSID=
 set WIFI_PASS=
-rem PIN для админки (http://localhost:3000/admin)
+rem PIN для админки (http://localhost:3001/admin)
 set ADMIN_PIN=2026
 
 where node >nul 2>nul
@@ -20,6 +20,5 @@ if errorlevel 1 (
   exit /b
 )
 
-start "" http://localhost:3000/
 node server\server.js --mode=offline
 pause

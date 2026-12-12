@@ -45,6 +45,9 @@
   .title { white-space: nowrap; margin: 16px 0 4px; font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -.01em;
            background: linear-gradient(180deg, #fff3c8, #e9b850); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .sub { font-size: 18px; color: rgba(247,236,210,.78); line-height: 1.3; }
+  #addr { color: #f6d27a; font-weight: 700; font-size: 20px; }
+  #addr:empty { display: none; }
+  body.over-ball { cursor: pointer; }
   .wifi .title { margin: 0 0 4px; font-size: 21px; white-space: normal; }
   .wifi .sub { font-size: 16px; word-break: break-word; }
   .wifi .sub b { color: #fff3c8; }
@@ -70,18 +73,72 @@
            background: rgba(5,12,30,.85); color: #f7ecd2; font-size: 18px; line-height: 1.4; box-shadow: inset 0 0 0 1.5px rgba(246,210,122,.6); }
   #calib.on { display: block; }
   body.calibrating, body.calibrating * { cursor: crosshair !important; }
-  #hint { position: absolute; left: 40px; top: 32px; color: rgba(255,255,255,.55); font-size: 18px; transition: opacity 1.2s; }
-  #status { position: absolute; left: 40px; bottom: 30px; color: rgba(255, 190, 160, .85); font-size: 17px; display: none; }
+  #hint { position: absolute; left: 40px; top: 28px; max-width: 520px; line-height: 1.4; padding: 10px 18px; border-radius: 16px; background: rgba(5,12,30,.72); color: rgba(255,255,255,.85); font-size: 18px; transition: opacity 1.2s; }
+  #status { position: absolute; left: 40px; bottom: 96px; color: rgba(255, 190, 160, .85); font-size: 17px; display: none; }
   #status.on { display: block; }
-  #demoBadge { position: absolute; left: 40px; top: 30px; padding: 8px 16px; border-radius: 99px; background: rgba(246,210,122,.15);
-               border: 1px solid rgba(246,210,122,.5); color: var(--gold); font-size: 18px; font-weight: 600; display: none; }
+  /* ===== заставка и меню ===== */
+  #shell { --u: min(1vw, 1.7778vh); position: fixed; inset: 0; z-index: 20; overflow: hidden; background: #040914; color: #fdf3d6; user-select: none; -webkit-user-select: none;
+           transition: opacity .9s ease, transform .9s ease, visibility 0s .9s; }
+  #shell[data-view=game] { opacity: 0; transform: scale(1.06); visibility: hidden; pointer-events: none; }
+  #shell:not([data-view=game]) { transition: opacity .5s ease; }
+  #shell video, #menuBg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #menuBg { opacity: 0; transition: opacity .5s; }
+  [data-view=menu] #menuBg, [data-view=game] #menuBg { opacity: 1; }
+  #menuSnow { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s; pointer-events: none; }
+  [data-view=menu] #menuSnow { opacity: 1; }
+  .view { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
+  [data-view=gate] .view.gate, [data-view=intro] .view.intro, [data-view=menu] .view.menu { opacity: 1; visibility: visible; transition: opacity .6s; }
+  .view.gate { justify-content: center; gap: calc(var(--u) * 1.6); background: radial-gradient(circle at 50% 50%, rgba(4,9,20,.45), rgba(4,9,20,.88)); }
+  .view.intro { align-items: flex-end; justify-content: flex-end; padding: calc(var(--u) * 2); box-sizing: border-box; }
+  .view.menu { justify-content: flex-end; gap: calc(var(--u) * 1.15); padding-bottom: calc(var(--u) * 2.4); box-sizing: border-box;
+               background: linear-gradient(180deg, rgba(4,9,20,0) 55%, rgba(4,9,20,.82) 100%); }
+  #shell button { font-family: inherit; } #shell button, #shell a.btn { cursor: pointer; border: 0; text-decoration: none; transition: transform .18s, box-shadow .18s, background .18s; }
+  #shell button:focus-visible, #shell a.btn:focus-visible { outline: calc(var(--u) * .16) solid #fff; outline-offset: calc(var(--u) * .25); }
+  #shell .gold { position: relative; overflow: hidden; border-radius: 99px; padding: calc(var(--u) * 1.15) calc(var(--u) * 4.4); color: #3a2503; font-weight: 800; font-size: calc(var(--u) * 2);
+                 background: linear-gradient(180deg, #fff3c4 0%, #f6cf6c 45%, #d99a2b 100%);
+                 box-shadow: inset 0 calc(var(--u) * .12) 0 rgba(255,255,255,.85), 0 0 calc(var(--u) * 3) rgba(255,200,90,.55), 0 calc(var(--u) * .5) calc(var(--u) * 1.6) rgba(0,0,0,.5); animation: breathe 2.8s ease-in-out infinite; }
+  #shell .gold::after { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.75), transparent); animation: shine 3.6s ease-in-out infinite; }
+  #shell .gold:hover { transform: scale(1.06); }
+  @keyframes breathe { 50% { box-shadow: inset 0 calc(var(--u) * .12) 0 rgba(255,255,255,.85), 0 0 calc(var(--u) * 4.6) rgba(255,200,90,.85), 0 calc(var(--u) * .5) calc(var(--u) * 1.6) rgba(0,0,0,.5); } }
+  @keyframes shine { 0%, 55% { left: -40%; } 100% { left: 130%; } }
+  #shell .glass { display: inline-block; border-radius: 99px; padding: calc(var(--u) * .75) calc(var(--u) * 1.7); color: #fdf3d6; font-weight: 600; font-size: calc(var(--u) * 1.1);
+                  background: rgba(8,18,44,.74); box-shadow: inset 0 0 0 calc(var(--u) * .09) rgba(246,210,122,.6); }
+  #shell .glass:hover { background: rgba(38,50,88,.9); transform: translateY(calc(var(--u) * -.15)); }
+  .row { display: flex; gap: calc(var(--u) * .9); }
+  .small { font-size: calc(var(--u) * 1); color: rgba(253,243,214,.85); }
+  #menuState::before { content: ""; display: inline-block; width: .62em; height: .62em; margin-right: .55em; border-radius: 50%; background: #f2b84b; }
+  #menuState.ok::before { background: #57d989; box-shadow: 0 0 .7em #57d989; }
+  [data-view=menu] .view.menu > * { animation: rise .7s cubic-bezier(.2,.8,.3,1) both; }
+  [data-view=menu] .view.menu > :nth-child(2) { animation-delay: .12s; } [data-view=menu] .view.menu > :nth-child(3) { animation-delay: .24s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(calc(var(--u) * 2)); } }
+  #shell .gold.alt { background: linear-gradient(180deg, #ffe0d0 0%, #f08a6a 48%, #c8452f 100%); color: #3a0d04; animation: none;
+                     box-shadow: inset 0 calc(var(--u) * .12) 0 rgba(255,255,255,.7), 0 calc(var(--u) * .5) calc(var(--u) * 1.6) rgba(0,0,0,.5); }
+  #shell .gold.alt::after { display: none; }
+  .row.main { gap: calc(var(--u) * 1.4); }
+  .row.center { justify-content: center; align-items: center; }
+  #confirm .panel { width: calc(var(--u) * 46); }
+  .modal { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(4,9,20,.72); }
+  .modal.on { display: flex; }
+  .modal .panel { width: calc(var(--u) * 66); padding: calc(var(--u) * 2.6); border-radius: calc(var(--u) * 2); text-align: center; background: linear-gradient(170deg, #14264e, #081127);
+                  box-shadow: inset 0 0 0 calc(var(--u) * .1) rgba(246,210,122,.65), 0 calc(var(--u) * 2) calc(var(--u) * 6) rgba(0,0,0,.6); animation: rise .4s both; }
+  .modal h2 { margin: 0 0 calc(var(--u) * 1.8); font-size: calc(var(--u) * 2.4); color: #f9dc8f; }
+  #howto .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 1.2); margin-bottom: calc(var(--u) * 1.6); }
+  #howto .steps div { padding: calc(var(--u) * 1.5) calc(var(--u) * 1.2); border-radius: calc(var(--u) * 1.3); background: rgba(255,255,255,.06); font-size: calc(var(--u) * 1.15); line-height: 1.4; }
+  #howto .steps div, #hint { text-wrap: balance; }
+  #howto .steps i { display: block; font-style: normal; font-size: calc(var(--u) * 3.4); line-height: 1.3; }
+  #howto .steps b { display: block; margin-bottom: calc(var(--u) * .4); font-size: calc(var(--u) * 1.45); color: #f9dc8f; }
+  .modal p { margin: 0 0 calc(var(--u) * 1.6); font-size: calc(var(--u) * 1.05); color: rgba(253,243,214,.85); }
+  #toMenu { position: absolute; left: 40px; bottom: 32px; padding: 12px 24px; border: 0; border-radius: 99px; font: 600 20px/1.2 inherit; font-family: inherit; color: #fdf3d6; cursor: pointer; pointer-events: auto;
+            background: rgba(5,12,30,.78); box-shadow: inset 0 0 0 1.5px rgba(246,210,122,.6); transition: opacity .4s; }
+  body.idle #toMenu { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { #shell *, #shell *::after { animation: none !important; } }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="stage">
-  <div id="hint">F — полный экран · C — подогнать гирлянду под ёлку</div>
-  <div id="demoBadge">Демо: кругляшки сгенерированы для примера</div>
+  <div id="hint">Нажми на кругляшок — он увеличится и заиграет со звуком · F — полный экран · M — меню</div>
+  <button id="toMenu">☰ Меню</button>
   <div id="status">Нет связи с сервером — переподключаюсь…</div>
   <div id="ny"><div class="ny-script">New Year</div><div class="ny-year">2027</div></div>
   <div class="cards">
@@ -101,18 +158,59 @@
       </div>
       <div class="title">Повесь себя на ёлку!</div>
       <div class="sub">Наведи камеру телефона</div>
+      <div class="sub" id="addr"></div>
       <div class="count"><b id="cnt">0</b> из <span id="max">30</span></div>
       <div class="warn" id="warn"></div>
     </div>
   </div>
 </div>
 
+<div id="shell" data-view="gate">
+  <video id="intro" src="/intro.mp4" preload="auto" playsinline></video>
+  <img id="menuBg" src="/menu.jpg" alt="Живая ёлка">
+  <canvas id="menuSnow"></canvas>
+  <div class="view gate">
+    <button class="gold" id="goBtn">Поехали!</button>
+    <div class="small">Включите звук: сейчас будет заставка</div>
+  </div>
+  <div class="view intro"><button class="glass" id="skipBtn">Пропустить ›</button></div>
+  <div class="view menu">
+    <div class="row main">
+      <button class="gold" id="playBtn">Продолжить игру</button>
+      <button class="gold alt" id="newBtn">Новая игра</button>
+    </div>
+    <div class="row">
+      <button class="glass" id="howBtn">Как играть</button>
+      <button class="glass" id="againBtn">Заставка</button>
+      <a class="glass btn" href="/admin" target="_blank">Управление ёлкой</a>
+      <button class="glass" id="fsBtn">Полный экран</button>
+    </div>
+    <div class="small" id="menuState">Подключаемся…</div>
+  </div>
+  <div id="confirm" class="modal"><div class="panel">
+    <h2>Начать новую игру?</h2>
+    <p id="confirmText">С ёлки уберутся все кружки. Вернуть их будет нельзя.</p>
+    <div class="row center">
+      <button class="glass" id="newNo">Отмена</button>
+      <button class="gold" id="newYes">Да, начать заново</button>
+    </div>
+  </div></div>
+  <div id="howto" class="modal"><div class="panel">
+    <h2>Как играть</h2>
+    <div class="steps">
+      <div><i>📱</i><b>Отсканируй QR</b>Наведи камеру телефона на код рядом с ёлкой</div>
+      <div><i>🎥</i><b>Сними кружок</b>Видео до 15 секунд со звуком: поздравь, спой, позови друзей</div>
+      <div><i>🎄</i><b>Смотри на ёлку</b>Твой кружок прилетит и засияет на ветке</div>
+    </div>
+    <p>Ведущему: нажмите на кружок — он увеличится и заиграет со звуком. <b>F</b> — полный экран, <b>M</b> — меню.</p>
+    <button class="gold" id="howClose">Понятно</button>
+  </div></div>
+</div>
+
 <script>
 (() => {
 'use strict';
 
-const params = new URLSearchParams(location.search);
-const DEMO = !!window.ELKA_DEMO || params.has('demo');
 
 // ================= геометрия сцены (виртуальные 1920×1080) =================
 const VW = 1920, VH = 1080;
@@ -141,36 +239,29 @@ function mulberry(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0
 function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
 
 // ================= гирлянда и места =================
-let rows = [], slots = [], lights = [];
+let rows = [], slots = [], lights = [], twinkles = [];
 
-function hwAt(y) { return TREE.half * clamp((y - TREE.top) / TH, 0, 1); }
+// полуширина ёлки на высоте y; pow < 1 — бока пышные, слегка выпуклые
+function hwAt(y) { return TREE.half * Math.pow(clamp((y - TREE.top) / TH, 0, 1), TREE.pow || 1); }
 
 function bez(P0, C, P2, t) {
   const u = 1 - t;
   return { x: u * u * P0.x + 2 * u * t * C.x + t * t * P2.x, y: u * u * P0.y + 2 * u * t * C.y + t * t * P2.y };
 }
 
+// гирлянда каждого ряда: провод с лёгким провисом чуть шире кругляшков, которые на нём висят
 function makeRows(L) {
-  return L.fr.map((f, i) => {
-    const y = TREE.top + TH * f;
-    const hw = hwAt(y) * L.wK;
-    const sag = hw * L.sag + 8;
-    const ye = y - sag * 0.5;
-    const tilt = (i % 2 ? 1 : -1) * hw * 0.05;          // лёгкий наклон — как у настоящей гирлянды
+  return L.rows.map((q, i) => {
+    const y = q.y - R - HOOK;
+    const hw = Math.max((q.n - 1) / 2 * q.pitch + R * 0.55, hwAt(y) * 0.98);
+    const sag = hw * 0.05 + 4;
+    const ye = y - sag * 0.5, tilt = (i % 2 ? 1 : -1) * hw * 0.008;
     const P0 = { x: TREE.cx - hw, y: ye + tilt }, P2 = { x: TREE.cx + hw, y: ye - tilt }, C = { x: TREE.cx, y: ye + 2 * sag };
     const N = 120, table = [{ t: 0, s: 0, ...P0 }];
     let s = 0, prev = P0;
     for (let k = 1; k <= N; k++) { const t = k / N, p = bez(P0, C, P2, t); s += Math.hypot(p.x - prev.x, p.y - prev.y); table.push({ t, s, ...p }); prev = p; }
-    return { P0, C, P2, L: s, table };
+    return { P0, C, P2, L: s, table, n: q.n, pitch: q.pitch };
   });
-}
-function countsFor(rows) {
-  const total = rows.reduce((a, r) => a + r.L, 0);
-  const raw = rows.map(r => r.L / total * MAX);
-  const cnt = raw.map(Math.floor);
-  let rem = MAX - cnt.reduce((a, b) => a + b, 0);
-  raw.map((v, i) => [v - cnt[i], i]).sort((a, b) => b[0] - a[0]).slice(0, rem).forEach(([, i]) => cnt[i]++);
-  return cnt;
 }
 function pointAt(row, s) {
   const tb = row.table; let lo = 0, hi = tb.length - 1;
@@ -179,49 +270,45 @@ function pointAt(row, s) {
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
 }
 
-// Подбираем раскладку: самые крупные кругляшки, которые помещаются на ёлку без наложений
+// Подбираем раскладку: самые крупные кругляшки, которые плотными рядами помещаются на ёлку
+const HOOK = 6;
 let LAY = null, layKey = '';
+function packRows(r) {
+  const step = 2 * r * 1.06 + 3, room = y => hwAt(y) - r * 0.8;   // край кругляшка чуть свисает с веток
+  const res = [];
+  for (let y = TREE.bottom - r + 6; y - r > TREE.top + 48; y -= step) {
+    const w = room(y);
+    if (w < -r * 0.3) break;
+    res.unshift({ y, w: Math.max(0, w), n: w <= 0 ? 1 : Math.floor(2 * w / step) + 1 });
+  }
+  return { rows: res, step, total: res.reduce((a, q) => a + q.n, 0) };
+}
 function fitLayout() {
   const key = JSON.stringify([TREE, MAX]);
   if (key === layKey && LAY) return;
-  const cands = [];
-  for (const n of [4, 5, 6, 7, 8, 9]) for (const f0 of [0.12, 0.16, 0.2, 0.25]) for (const f1 of [0.8, 0.86, 0.9]) for (const sag of [0.04, 0.08, 0.12])
-    for (const wK of [0.95, 1.05, 1.15]) for (const hb of [8, 24]) {
-      const L = { fr: Array.from({ length: n }, (_, i) => f0 + (f1 - f0) * i / (n - 1)), sag, wK, hooks: [8, hb] };
-      const rows = makeRows(L), cnt = countsFor(rows);
-      const base = [];
-      rows.forEach((row, ri) => { for (let j = 0; j < cnt[ri]; j++) { const w = pointAt(row, (j + 0.5) / cnt[ri] * row.L); base.push({ x: w.x, y: w.y + L.hooks[(j + ri) % 2] }); } });
-      let md = 1e9;
-      for (let a = 0; a < base.length; a++) for (let b = a + 1; b < base.length; b++) md = Math.min(md, Math.hypot(base[a].x - base[b].x, base[a].y - base[b].y));
-      const maxY = Math.max(...base.map(p => p.y));
-      cands.push({ L, md, maxY });
-    }
-  let best = null;
-  for (let r = 60; r >= 22; r -= 1) {
-    for (const c of cands) {
-      if (c.md < 2 * r + 3 || c.maxY + 2 * r > TREE.bottom + 14) continue;
-      const score = c.md - 2 * r;
-      if (!best || score > best.score) best = { ...c, r, score };
-    }
-    if (best) break;
+  let r = 110, p;
+  for (; r > 14; r -= 0.5) { p = packRows(r); if (p.total >= MAX) break; }
+  // лишние места убираем там, где теснее всего
+  for (let extra = p.total - MAX; extra > 0; extra--) {
+    const tight = p.rows.reduce((a, q) => (q.n > 1 && (!a || q.w / (q.n - 1) < a.w / (a.n - 1)) ? q : a), null);
+    if (tight) tight.n--; else p.rows.shift();
   }
-  if (!best) best = { ...cands[0], r: 22 };
-  LAY = best.L; R = best.r; layKey = key;
+  for (const q of p.rows) q.pitch = q.n > 1 ? Math.min(p.step * 1.3, 2 * q.w / (q.n - 1)) : 0;
+  LAY = p; R = r; layKey = key;
 }
 
 function buildLayout() {
   TH = TREE.bottom - TREE.top;
   fitLayout();
   rows = makeRows(LAY);
-  const cnt = countsFor(rows);
   slots = []; lights = [];
   const palette = [0, 1, 2, 0, 2, 1];
   rows.forEach((row, ri) => {
-    const n = cnt[ri];
+    const n = row.n;
     for (let j = 0; j < n; j++) {
-      const s = (j + 0.5) / n * row.L;
+      const s = row.L / 2 + (j - (n - 1) / 2) * row.pitch;
       const w = pointAt(row, s);
-      const hook = LAY.hooks[(j + ri) % 2];
+      const hook = HOOK;
       slots.push({ wx: w.x, wy: w.y, x: w.x, y: w.y + hook + R, hook, row: ri, phase: rand(0, Math.PI * 2), color: palette[(j + ri * 2) % palette.length] });
     }
     // плотная светящаяся гирлянда: лампочка каждые ~22 px, по ним бежит волна света
@@ -231,6 +318,12 @@ function buildLayout() {
       lights.push({ x: p.x, y: p.y, c: k % 3 === 0 ? 3 : (k % 2 ? 0 : 1), wave: k * 0.32 + ri * 1.7, phase: rand(0, 6.28), sp: rand(2, 3.4), big: 0 });
     }
   });
+  // огоньки в глубине веток — мерцают вразнобой
+  twinkles = [];
+  for (let i = 0; i < 90; i++) {
+    const y = TREE.top + TH * Math.sqrt(rand(0.02, 0.96));
+    twinkles.push({ x: TREE.cx + hwAt(y) * rand(-0.9, 0.9), y, sp: rand(0.8, 2.6), phase: rand(0, 6.28), s: rand(1, 2.2) });
+  }
   // «редкие» огоньки на макушке, где нет кругляшков
   for (let i = 0; i < 9; i++) {
     const f = 0.07 + i * 0.016;
@@ -511,7 +604,7 @@ function buildSprites() {
   // пустые места — классические шарики
   const baubleColors = [['#fff0c2', '#e0ae4c', '#6e4a0c'], ['#fbe3c4', '#c98f5a', '#5a3517'], ['#f7f1e3', '#cdbb94', '#5f5544']];
   sprites.baubles = baubleColors.map(([l, m2, d]) => {
-    const r = R * 0.5, pad = 8, size = (r + pad) * 2;
+    const r = R * 0.6, pad = 8, size = (r + pad) * 2;
     const c = makeCanvas(size * k, size * k), g = c.getContext('2d');
     g.scale(k, k);
     const m = size / 2;
@@ -600,18 +693,35 @@ function drawSparks(dt) {
 const items = new Map(); // id -> item
 let starFlash = 0;
 
+const THUMB = 160;
+const itemSrc = it => `/media/${it.id}.jpg`;
 function addItem(data, { animate = true } = {}) {
   if (items.has(data.id)) return;
-  const img = new Image();
-  const it = { ...data, img, ready: false, state: animate ? 'pending' : 'hanging', t0: performance.now() / 1000, phase: rand(0, 50) };
+  const it = { ...data, img: null, imgSize: data.size, ready: false, state: animate ? 'pending' : 'hanging', t0: performance.now() / 1000, phase: rand(0, 50) };
   items.set(data.id, it);
-  img.onload = () => {
-    it.ready = true;
-    if (it.state === 'pending') { it.state = 'flying'; it.t0 = performance.now() / 1000; }
-    updateCount();
-  };
-  img.onerror = () => { items.delete(data.id); updateCount(); };
-  img.src = data.src || `/media/${data.id}.jpg`;
+  // Готовим по одному: если 30 гостей отправят разом, картинка не дёрнется,
+  // а кругляшки полетят на ёлку друг за другом.
+  loading = loading.then(() => prepare(it)).catch(() => { items.delete(it.id); }).then(updateCount);
+}
+let loading = Promise.resolve(), nextTakeoff = 0;
+async function prepare(it) {
+  if (items.get(it.id) !== it) return;
+  const size = Math.min(it.size, THUMB);
+  it.img = await loadBitmap(it, size);   // на ёлке хватает мелкой копии — память слабого ноутбука цела
+  it.imgSize = size;
+  it.ready = true;
+  if (it.state !== 'pending') return;
+  await whenPlaying();
+  const wait = nextTakeoff - performance.now();
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  nextTakeoff = performance.now() + 220;
+  if (it.state === 'pending') { it.state = 'flying'; it.t0 = performance.now() / 1000; }
+}
+// распаковка JPEG идёт в фоновом потоке браузера и не тормозит анимацию
+async function loadBitmap(it, size) {
+  const res = await fetch(itemSrc(it));
+  if (!res.ok) throw new Error('media ' + res.status);
+  return createImageBitmap(await res.blob(), { resizeWidth: it.cols * size, resizeHeight: it.rows * size, resizeQuality: 'high' });
 }
 function removeItem(id) {
   const it = items.get(id);
@@ -624,12 +734,12 @@ function updateCount() {
   document.getElementById('cnt').textContent = Math.min(n, MAX);
 }
 
-function frameRect(it, t) {
+function frameRect(it, t, size = it.imgSize) {
   const n = it.frames;
   const period = Math.max(1, 2 * (n - 1));
   const k = Math.floor((t + it.phase) * it.fps) % period;
   const idx = n <= 1 ? 0 : (k < n ? k : period - k);
-  return [(idx % it.cols) * it.size, Math.floor(idx / it.cols) * it.size, it.size, it.size];
+  return [(idx % it.cols) * size, Math.floor(idx / it.cols) * size, size, size];
 }
 
 function drawVideoCircle(it, x, y, s, t, alpha = 1) {
@@ -692,6 +802,82 @@ function drawFlying(t) {
   }
 }
 
+// ================= нажали на кругляшок — он вырастает на весь экран =================
+const ZOOM = { x: 900, y: VH / 2, r: 430, dur: 0.45 };
+// свечение рисуем один раз заранее: размытие на каждом кадре тормозит встроенную видеокарту
+const zoomGlow = (() => {
+  const c = makeCanvas(512, 512), g = c.getContext('2d');
+  const gr = g.createRadialGradient(256, 256, 256 / 1.3, 256, 256, 256);
+  gr.addColorStop(0, 'rgba(246,210,122,.6)'); gr.addColorStop(0.35, 'rgba(246,210,122,.2)'); gr.addColorStop(1, 'rgba(246,210,122,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
+  return c;
+})();
+let zoom = null, lastBallClick = 0;   // zoom: { it, full, k (0..1), open }
+
+function slotAt(p) {
+  let best = -1, bd = R + 10;
+  slots.forEach((s, i) => { const d = Math.hypot(p.x - s.x, p.y - s.y); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+const ballAt = p => { const i = slotAt(p); return i < 0 ? null : [...items.values()].find(it => it.slot === i && it.state === 'hanging' && it.ready) || null; };
+function openZoom(it) {
+  zoom = { it, full: null, video: null, k: 0, open: true };
+  const z = zoom;
+  loadBitmap(it, it.size).then(b => { if (zoom === z) z.full = b; else b.close(); }).catch(() => {});
+  if (!it.video) return;
+  // само видео со звуком; нажатие мышкой разрешает браузеру звук
+  const v = document.createElement('video');
+  v.src = `/media/${it.id}.${it.video}`; v.playsInline = true; v.loop = true; v.preload = 'auto'; v.volume = 1;
+  v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+  v.onerror = () => { if (z.video === v) z.video = null; };
+  z.video = v;
+}
+function stopVideo(v) { if (!v) return; v.pause(); v.removeAttribute('src'); v.load(); }
+canvas.addEventListener('click', e => {
+  if (calib) return;
+  if (zoom) { lastBallClick = performance.now(); zoom.open = false; return; }
+  const p = toVirtual(e), it = ballAt(p), i = slotAt(p);
+  if (i < 0) return;
+  lastBallClick = performance.now();
+  if (it) openZoom(it); else burst(slots[i].x, slots[i].y, 14, 0.6);   // пустой шарик просто искрится
+});
+canvas.addEventListener('pointermove', e => document.body.classList.toggle('over-ball', !calib && (!!zoom || !!ballAt(toVirtual(e)))));
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && zoom) zoom.open = false; });
+
+function drawZoom(t, dt) {
+  if (!zoom) return;
+  const { it, full } = zoom;
+  if (it.state !== 'hanging') zoom.open = false;   // убрали в админке или заменили новым
+  zoom.k = clamp(zoom.k + (zoom.open ? dt : -dt) / ZOOM.dur, 0, 1);
+  if (!zoom.open && zoom.k === 0) { if (full) full.close(); stopVideo(zoom.video); zoom = null; return; }
+  const e = ease(zoom.k), s = slots[it.slot] || ZOOM;
+  const x = s.x + (ZOOM.x - s.x) * e, y = s.y + (ZOOM.y - s.y) * e, r = R + (ZOOM.r - R) * e;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = `rgba(4,9,20,${0.72 * e})`; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  setVirtual(ctx);
+  const gr = r * 1.3;
+  ctx.globalAlpha = e; ctx.drawImage(zoomGlow, x - gr, y - gr, gr * 2, gr * 2); ctx.globalAlpha = 1;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+  const v = zoom.video;
+  if (v) v.volume = clamp(e, 0, 1);   // звук плавно появляется и уходит вместе с кругляшком
+  if (v && v.readyState >= 2 && v.videoWidth) {
+    const vw = v.videoWidth, vh = v.videoHeight, s0 = Math.min(vw, vh);
+    if (it.mirror) { ctx.translate(2 * x, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(v, (vw - s0) / 2, (vh - s0) / 2, s0, s0, x - r, y - r, r * 2, r * 2);
+  } else {
+    const [sx, sy, sw, sh] = frameRect(it, t, full ? it.size : it.imgSize);
+    ctx.drawImage(full || it.img, sx, sy, sw, sh, x - r, y - r, r * 2, r * 2);
+  }
+  ctx.restore();
+  const g = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+  g.addColorStop(0, '#fff1c0'); g.addColorStop(0.5, '#d9a441'); g.addColorStop(1, '#fbe29a');
+  ctx.strokeStyle = g; ctx.lineWidth = 4 + 12 * e;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
 function drawLights(t) {
   // гирлянда горит: тёплое свечение + бегущая волна яркости + лёгкое мерцание каждой лампочки
   ctx.globalCompositeOperation = 'lighter';
@@ -710,7 +896,7 @@ function drawLights(t) {
 }
 
 function drawStar(t, dt) {
-  const x = TREE.cx, y = TREE.top - 22;
+  const x = TREE.cx, y = Math.max(86, TREE.top - 22);   // звезда целиком в кадре
   starFlash = Math.max(0, starFlash - dt * 0.6);
   const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
   ctx.globalCompositeOperation = 'lighter';
@@ -730,7 +916,7 @@ function drawStar(t, dt) {
   ctx.restore();
   drawSprite(sprites.starGlow, x, y, 0.85 + pulse * 0.2 + starFlash * 0.5, 0.55 + pulse * 0.3 + starFlash * 0.3);
   ctx.globalCompositeOperation = 'source-over';
-  drawSprite(sprites.star, x, y, 1 + pulse * 0.035 + starFlash * 0.12);
+  drawSprite(sprites.star, x, y, 1.15 + pulse * 0.035 + starFlash * 0.12);
   ctx.globalCompositeOperation = 'lighter';
   // искорки вокруг звезды
   for (let i = 0; i < 6; i++) {
@@ -743,8 +929,29 @@ function drawStar(t, dt) {
 
 // ================= цикл отрисовки =================
 let lastT = performance.now() / 1000;
+// Если ноутбук не тянет (меньше 35 кадров/с дольше 6 секунд подряд), рисуем чуть менее чётко, зато плавно.
+let quality = 1, winStart = 0, winFrames = 0, slowWins = 0;
+function watchSpeed(t) {
+  if (t - lastT > 0.5 || !winStart) { winStart = t; winFrames = 0; return; }   // вкладка была скрыта
+  winFrames++;
+  if (t - winStart < 3) return;
+  slowWins = winFrames / (t - winStart) < 35 ? slowWins + 1 : 0;
+  winStart = t; winFrames = 0;
+  if (slowWins >= 2 && quality > 0.6) { quality *= 0.8; slowWins = 0; resize(); console.info('Чёткость снижена ради плавности:', quality.toFixed(2)); }
+}
+function drawTwinkles(t) {
+  ctx.globalCompositeOperation = 'lighter';
+  for (const w of twinkles) {
+    const k = Math.sin(t * w.sp + w.phase);
+    if (k > 0.1) drawSprite(sprites.sparkle, w.x, w.y, w.s * (0.5 + k * 0.6), k);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
 function frame() {
+  requestAnimationFrame(frame);
+  if (covered()) return;   // под заставкой и меню ёлку не рисуем — бережём ноутбук
   const t = performance.now() / 1000;
+  watchSpeed(t);
   const dt = Math.min(0.05, t - lastT); lastT = t;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(bgLayer, 0, 0);
@@ -753,19 +960,26 @@ function frame() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(treeLayer, 0, 0);
   setVirtual(ctx);
+  drawTwinkles(t);
   drawLights(t);
   drawSlots(t);
   drawStar(t, dt);
   drawFlying(t);
   drawSparks(dt);
   drawSnow(dt, t, true);
+  drawZoom(t, dt);
   drawCalib();
-  requestAnimationFrame(frame);
+}
+let coveredSince = 0;
+function covered() {
+  if (view() === 'game') { coveredSince = 0; return false; }
+  coveredSince ||= performance.now();
+  return SCENE.img !== null && performance.now() - coveredSince > 1500;
 }
 
 function resize() {
   W = window.innerWidth; H = window.innerHeight;
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  dpr = Math.min(window.devicePixelRatio || 1, 2) * quality;
   scale = Math.min(W / VW, H / VH);
   ox = (W - VW * scale) / 2; oy = (H - VH * scale) / 2;
   K = dpr * scale;
@@ -780,14 +994,20 @@ function applyConfig(c) {
   document.getElementById('max').textContent = MAX;
   const wait = document.getElementById('qrWait'), warn = document.getElementById('warn');
   const qr = document.getElementById('qr');
-  if (c.mode === 'online' && c.tunnel === 'starting') {
-    wait.classList.add('on'); document.getElementById('qrWaitText').textContent = 'Подключаемся к интернету…';
+  const offAir = c.mode === 'online' && c.tunnel !== 'ready';
+  document.getElementById('addr').textContent = c.mode === 'online' && !offAir ? 'или открой ' + c.phoneUrl.replace(/^https?:\/\//, '') : '';
+  if (offAir) {
+    wait.classList.add('on');
+    document.getElementById('qrWaitText').textContent = c.tunnel === 'missing' ? 'Нет связи с интернетом' : 'Подключаемся к интернету…';
   } else {
     wait.classList.remove('on');
     qr.src = '/api/qr.svg?style=festive&type=phone&u=' + encodeURIComponent(c.phoneUrl);
   }
   warn.classList.toggle('on', c.mode === 'online' && c.tunnel === 'missing');
-  warn.textContent = 'Интернет-туннель не запущен: QR работает только в этой Wi-Fi сети';
+  warn.textContent = 'Не найден cloudflared — подсказка в окне сервера';
+  const ms = document.getElementById('menuState');
+  ms.classList.toggle('ok', !offAir);
+  ms.textContent = !offAir ? 'Гости могут заходить: ' + c.phoneUrl.replace(/^https?:\/\//, '') : c.tunnel === 'missing' ? 'Гости не смогут зайти: не найден cloudflared' : 'Подключаемся к интернету…';
   const wifi = document.getElementById('wifiCard');
   document.querySelector('.cards').classList.toggle('has-wifi', !!c.wifi);
   if (c.wifi) {
@@ -824,59 +1044,113 @@ async function connect() {
   });
 }
 
-// ================= демо-режим (без сервера) =================
-function demoSprite(i) {
-  const cols = 4, rows2 = 3, frames = 12, size = 160;
-  const c = makeCanvas(cols * size, rows2 * size), g = c.getContext('2d');
-  const hues = [8, 32, 200, 280, 150, 340, 48, 190];
-  const faces = ['😄', '🥳', '😎', '🤩', '😘', '🎅', '😂', '🤗', '😜', '🦌', '⛄', '😇'];
-  const hue = hues[i % hues.length], face = faces[i % faces.length];
-  for (let f = 0; f < frames; f++) {
-    const x = (f % cols) * size, y = Math.floor(f / cols) * size, k = f / (frames - 1);
-    const gr = g.createLinearGradient(x, y, x + size, y + size);
-    gr.addColorStop(0, `hsl(${hue},70%,62%)`); gr.addColorStop(1, `hsl(${(hue + 40) % 360},65%,38%)`);
-    g.fillStyle = gr; g.fillRect(x, y, size, size);
-    g.save(); g.translate(x + size / 2, y + size / 2 + 6 - Math.sin(k * Math.PI) * 10);
-    g.rotate((k - 0.5) * 0.5);
-    g.font = '104px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(face, 0, 4);
-    g.restore();
+// ================= заставка → меню → игра =================
+const shell = document.getElementById('shell'), intro = document.getElementById('intro'), howto = document.getElementById('howto'), confirmEl = document.getElementById('confirm');
+const view = () => shell.dataset.view;
+let onPlay = [];
+// пока открыты заставка или меню, новые кругляшки ждут и вылетают уже в игре — чтобы гости увидели свой полёт
+function whenPlaying() { return view() === 'game' ? Promise.resolve() : new Promise(r => onPlay.push(r)); }
+
+function setView(v) {
+  if (v !== 'game' && zoom) { stopVideo(zoom.video); zoom = null; }
+  shell.dataset.view = v;
+  howto.classList.remove('on'); confirmEl.classList.remove('on');
+  document.activeElement?.blur?.();
+  if (v !== 'intro') intro.pause();
+  if (v === 'menu') { document.getElementById('playBtn').focus({ preventScroll: true }); requestAnimationFrame(menuSnow); }
+  if (v === 'game') {
+    starFlash = 1;
+    setTimeout(() => { onPlay.forEach(r => r()); onPlay = []; }, 900);
+    const hint = document.getElementById('hint');
+    hint.style.opacity = 1; clearTimeout(hint._t); hint._t = setTimeout(() => { hint.style.opacity = 0; }, 9000);
   }
-  return { src: c.toDataURL('image/jpeg', 0.85), cols, rows: rows2, frames, fps: 8, size };
 }
-function startDemo() {
-  if (window.ELKA_DEMO_BG) loadScene({ bg: window.ELKA_DEMO_BG, tree: window.ELKA_DEMO_TREE });
-  else if (!window.ELKA_DEMO) fetch('/api/scene').then(r => r.json()).then(loadScene).catch(reveal);
-  else reveal();
-  document.getElementById('demoBadge').style.display = 'block';
-  document.getElementById('hint').style.display = 'none';
-  applyConfig({ mode: 'offline', phoneUrl: '', max: MAX, wifi: null });
-  if (window.ELKA_DEMO_QR) document.getElementById('qr').src = window.ELKA_DEMO_QR;
-  const order = []; let step = 37; for (let i = 0; i < MAX; i++) order.push((i * step) % MAX);
-  let n = 0;
-  for (; n < Math.round(MAX * 0.6); n++) addItem({ id: 'd' + n, slot: order[n], ...demoSprite(n) }, { animate: false });
-  setInterval(() => {
-    const slot = order[n % MAX];
-    addItem({ id: 'd' + n, slot, ...demoSprite(n) }, { animate: true });
-    n++;
-  }, 3500);
+let introGuard;
+function playIntro() {
+  setView('intro');
+  try { intro.currentTime = 0; } catch {}
+  const toMenu = () => { if (view() === 'intro') setView('menu'); };
+  intro.play().catch(toMenu);
+  // если видео не пошло (нет кодека, сбой) — не застреваем на чёрном экране
+  clearTimeout(introGuard);
+  introGuard = setTimeout(() => { if (intro.currentTime < 0.1) toMenu(); }, 5000);
+}
+intro.addEventListener('ended', () => { if (view() === 'intro') setView('menu'); });
+intro.addEventListener('error', () => { if (view() === 'intro') setView('menu'); });
+const click = (id, fn) => document.getElementById(id).addEventListener('click', fn);
+click('goBtn', () => { if (view() !== 'gate') return; if (!document.fullscreenElement) toggleFs(); playIntro(); });
+click('skipBtn', () => setView('menu'));
+click('playBtn', () => { if (view() === 'menu') setView('game'); });
+click('againBtn', playIntro);
+click('fsBtn', toggleFs);
+click('howBtn', () => { howto.classList.add('on'); document.getElementById('howClose').focus(); });
+click('howClose', () => { howto.classList.remove('on'); document.getElementById('playBtn').focus(); });
+click('toMenu', () => setView('menu'));
+howto.addEventListener('click', e => { if (e.target === howto) howto.classList.remove('on'); });
+// новая игра: убрать все кругляшки и сразу открыть чистую ёлку
+const onTree = () => [...items.values()].filter(i => i.state !== 'leaving').length;
+click('newBtn', () => {
+  if (view() !== 'menu') return;
+  const n = onTree();
+  if (!n) { setView('game'); return; }
+  document.getElementById('confirmText').textContent = `С ёлки уберутся все кружки (${n}). Вернуть их будет нельзя.`;
+  confirmEl.classList.add('on'); document.getElementById('newNo').focus();
+});
+click('newNo', () => { confirmEl.classList.remove('on'); document.getElementById('newBtn').focus(); });
+confirmEl.addEventListener('click', e => { if (e.target === confirmEl) confirmEl.classList.remove('on'); });
+click('newYes', async () => {
+  const btn = document.getElementById('newYes');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/reset', { method: 'POST' });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Ошибка ' + r.status);
+    for (const id of items.keys()) items.delete(id);   // ёлка сразу чистая, без анимации
+    updateCount();
+    setView('game');
+  } catch (e) {
+    document.getElementById('confirmText').textContent = 'Не получилось: ' + e.message + '. Попробуйте ещё раз.';
+  } finally { btn.disabled = false; }
+});
+window.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  if (e.key === 'Escape') { howto.classList.remove('on'); confirmEl.classList.remove('on'); }
+  if (view() === 'gate' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); document.getElementById('goBtn').click(); return; }
+  if (view() === 'intro' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setView('menu'); }
+  if (view() === 'game' && 'mMьЬ'.includes(e.key)) setView('menu');
+});
+
+// снег в меню
+const snowC = document.getElementById('menuSnow'), snowG = snowC.getContext('2d');
+const flakes = Array.from({ length: 110 }, () => ({ x: Math.random(), y: Math.random(), r: rand(1, 3.4), v: rand(0.03, 0.09), p: rand(0, 6.28), a: rand(0.35, 0.9) }));
+let snowT = 0;
+function menuSnow(now) {
+  if (view() !== 'menu') { snowT = 0; return; }
+  const dt = snowT ? Math.min(0.05, (now - snowT) / 1000) : 0; snowT = now;
+  if (snowC.width !== innerWidth || snowC.height !== innerHeight) { snowC.width = innerWidth; snowC.height = innerHeight; }
+  snowG.clearRect(0, 0, snowC.width, snowC.height);
+  snowG.fillStyle = '#fff';
+  for (const f of flakes) {
+    f.y += f.v * dt; if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+    snowG.globalAlpha = f.a;
+    snowG.beginPath(); snowG.arc((f.x + Math.sin(now / 1700 + f.p) * 0.008) * snowC.width, f.y * snowC.height, f.r * snowC.height / 1080, 0, 7); snowG.fill();
+  }
+  requestAnimationFrame(menuSnow);
 }
 
 // ================= полный экран, курсор =================
 function toggleFs() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); else document.exitFullscreen?.(); }
-window.addEventListener('dblclick', toggleFs);
+window.addEventListener('dblclick', () => { if (view() === 'game' && !zoom && performance.now() - lastBallClick > 700) toggleFs(); });
 window.addEventListener('keydown', e => {
   if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') toggleFs();
-  if (e.key === 'c' || e.key === 'C' || e.key === 'с' || e.key === 'С') toggleCalib();
+  if (e.key === 'c' || e.key === 'C' || e.key === 'с' || e.key === 'С') { if (view() === 'game') toggleCalib(); }
 });
 let idleTimer;
 window.addEventListener('mousemove', () => { document.body.classList.remove('idle'); clearTimeout(idleTimer); idleTimer = setTimeout(() => document.body.classList.add('idle'), 2500); });
-setTimeout(() => { document.getElementById('hint').style.opacity = 0; }, 9000);
 
 // ================= фон-картинка и калибровка ёлки =================
-const PHOTO_TREE = { cx: 754, top: 107, bottom: 960, half: 255 };
+const PHOTO_TREE = { cx: 754, top: 80, bottom: 1030, half: 420, pow: 0.9 };
 function applyTree(t) {
-  TREE = { cx: +t.cx, top: +t.top, bottom: +t.bottom, half: +t.half };
+  TREE = { cx: +t.cx, top: +t.top, bottom: +t.bottom, half: +t.half, pow: +t.pow || 1 };
   buildLayout(); resize();
 }
 // Ёлка скрыта, пока не ясно, какой будет фон, — чтобы нарисованная не мелькала перед фото.
@@ -916,6 +1190,8 @@ function drawCalib() {
   ctx.restore();
 }
 function toggleCalib() {
+  if (zoom) stopVideo(zoom.video);
+  zoom = null;
   calib = calib ? null : { drag: null };
   calibEl.classList.toggle('on', !!calib);
   document.body.classList.toggle('calibrating', !!calib);
@@ -936,7 +1212,7 @@ window.addEventListener('pointerup', async () => {
   if (!calib || !calib.drag) return;
   calib.drag = null;
   buildLayout(); buildTree();
-  if (!DEMO) { try { await fetch('/api/scene', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tree: TREE }) }); } catch {} }
+  try { await fetch('/api/scene', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tree: TREE }) }); } catch {}
 });
 
 // ================= надпись New Year 2027: подгоняем размер, если шрифт не загрузился =================
@@ -950,7 +1226,7 @@ function fitNy() {
 fitNy();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNy);
 
-window.__elkaDebug = () => ({ R, TREE, slots: slots.map(s => ({ x: s.x, y: s.y, wx: s.wx, wy: s.wy })), rows: rows.map(r => ({ P0: r.P0, C: r.C, P2: r.P2 })), lights: lights.map(l => ({ x: l.x, y: l.y })) });
+window.__elkaDebug = () => ({ zoomVideo: zoom && zoom.video ? { t: +zoom.video.currentTime.toFixed(2), paused: zoom.video.paused, muted: zoom.video.muted, volume: +zoom.video.volume.toFixed(2), w: zoom.video.videoWidth } : null, R, TREE, slots: slots.map(s => ({ x: s.x, y: s.y, wx: s.wx, wy: s.wy })), rows: rows.map(r => ({ P0: r.P0, C: r.C, P2: r.P2 })), lights: lights.map(l => ({ x: l.x, y: l.y })) });
 
 // ================= старт =================
 buildLayout();
@@ -958,7 +1234,7 @@ resize();
 initSnow();
 window.addEventListener('resize', resize);
 requestAnimationFrame(frame);
-if (DEMO) startDemo(); else connect();
+connect();
 })();
 </script>
 </body>

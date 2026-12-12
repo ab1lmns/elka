@@ -1,0 +1,11 @@
+{
+  "name": "zhivaya-elka",
+  "private": true,
+  "version": "1.0.0",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server/server.js",
+    "offline": "node server/server.js --mode=offline",
+    "pack": "node scripts/pack.mjs"
+  }
+}

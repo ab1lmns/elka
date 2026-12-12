@@ -3,7 +3,7 @@ chcp 65001 >nul
 cd /d "%~dp0"
 title Живая ёлка — с интернетом
 
-rem PIN для админки (http://localhost:3000/admin)
+rem PIN для админки (http://localhost:3001/admin)
 set ADMIN_PIN=2026
 
 where node >nul 2>nul
@@ -29,6 +29,5 @@ if errorlevel 1 if not exist "%~dp0cloudflared.exe" (
 )
 if exist "%~dp0cloudflared.exe" set CLOUDFLARED=%~dp0cloudflared.exe
 
-start "" http://localhost:3000/
 node server\server.js --mode=online
 pause
