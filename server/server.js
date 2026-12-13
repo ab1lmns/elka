@@ -372,7 +372,8 @@ async function handler(req, res) {
   try {
     if (p === '/healthz') return send(res, 200, { ok: true }, undefined, { 'X-Elka': INSTANCE });
     // вход ведущего по ссылке с ключом: запоминаем в cookie и убираем ключ из адресной строки
-    if (req.method === 'GET' && url.searchParams.has('key') && sameKey(url.searchParams.get('key'))) {
+    // «+» в адресе браузер превращает в пробел — ключи от Render часто содержат «+»
+    if (req.method === 'GET' && url.searchParams.has('key') && sameKey(url.searchParams.get('key').replace(/ /g, '+'))) {
       const secure = req.headers['cf-connecting-ip'] || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
       res.writeHead(302, { Location: p, 'Cache-Control': 'no-store', 'Set-Cookie': `elka_host=${encodeURIComponent(HOST_KEY)}; Path=/; Max-Age=${60 * 60 * 24 * 60}; HttpOnly; SameSite=Lax${secure}` });
       return res.end();
