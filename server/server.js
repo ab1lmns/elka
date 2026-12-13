@@ -290,6 +290,40 @@ function removeMedia(it) {
   if (it.video) fs.unlink(path.join(MEDIA_DIR, it.id + '.' + it.video), () => {});
 }
 
+// Видео пишем сразу в файл, а не в память: на хостинге её мало (512 МБ),
+// а десятки гостей могут отправлять одновременно.
+const TMP_DIR = path.join(DATA_DIR, 'tmp');
+fs.rmSync(TMP_DIR, { recursive: true, force: true });
+fs.mkdirSync(TMP_DIR, { recursive: true });
+function saveBody(req, file, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0, done = false;
+    const out = fs.createWriteStream(file);
+    const fail = err => { if (done) return; done = true; out.destroy(); fs.unlink(file, () => {}); reject(err); };
+    req.on('data', c => {
+      size += c.length;
+      if (size > limit) { fail(Object.assign(new Error('too large'), { code: 413 })); req.destroy(); }
+    });
+    req.on('error', fail);
+    req.on('aborted', () => fail(new Error('aborted')));
+    out.on('error', fail);
+    out.on('finish', () => { if (!done) { done = true; resolve(size); } });
+    req.pipe(out);
+  });
+}
+function readPart(file, start, length) {
+  const fd = fs.openSync(file, 'r');
+  try { const b = Buffer.alloc(length); const n = fs.readSync(fd, b, 0, length, start); return b.subarray(0, n); }
+  finally { fs.closeSync(fd); }
+}
+function copyPart(src, dst, start) {
+  return new Promise((resolve, reject) => {
+    const r = fs.createReadStream(src, { start }), w = fs.createWriteStream(dst);
+    r.on('error', reject); w.on('error', reject); w.on('finish', resolve);
+    r.pipe(w);
+  });
+}
+
 async function handleUpload(req, res) {
   const ip = clientIp(req);
   const now = Date.now();
@@ -300,37 +334,44 @@ async function handleUpload(req, res) {
   const device = /^[a-z0-9-]{8,64}$/i.test(body.device || '') ? ip + '|' + body.device : ip;
   if (now - (lastUpload.get(device) || 0) < DEVICE_PAUSE) return send(res, 429, { error: 'Подождите пару секунд и попробуйте снова' });
 
-  let buf;
-  try { buf = await readBody(req, MAX_VIDEO + 4 * 1024 * 1024); }
-  catch (e) { return send(res, e.code === 413 ? 413 : 400, { error: e.code === 413 ? 'Видео слишком большое — сними покороче' : 'Не удалось получить видео, попробуй ещё раз' }); }
-
   const cols = Number(body.cols), rows = Number(body.rows), frames = Number(body.frames), fps = Number(body.fps), size = Number(body.size);
-  const spriteLen = body.sprite === undefined ? buf.length : Number(body.sprite);
+  const spriteLen = body.sprite === undefined ? null : Number(body.sprite);
   if (!(cols >= 1 && cols <= 12) || !(rows >= 1 && rows <= 12) || !(frames >= 1 && frames <= cols * rows) || !(fps > 0 && fps <= 30) || !(size >= 64 && size <= 400)
-      || !(Number.isInteger(spriteLen) && spriteLen > 2 && spriteLen <= buf.length && spriteLen <= 4 * 1024 * 1024)) {
+      || !(spriteLen === null || (Number.isInteger(spriteLen) && spriteLen > 2 && spriteLen <= 4 * 1024 * 1024))) {
+    req.resume();
     return send(res, 400, { error: 'Неверный формат кругляшка' });
   }
-  const jpg = buf.subarray(0, spriteLen), vid = buf.subarray(spriteLen);
-  if (jpg[0] !== 0xff || jpg[1] !== 0xd8) return send(res, 400, { error: 'Неверный формат кругляшка' });
-  const video = vid.length ? videoExt(vid) : null;
-  if (vid.length && !video) return send(res, 400, { error: 'Этот формат видео не подходит. Попробуй снять ещё раз' });
 
-  lastUpload.set(device, now);
-  ipUploads.set(ip, [...recent, now]);
-  const id = crypto.randomBytes(6).toString('hex');
-  fs.writeFileSync(path.join(MEDIA_DIR, id + '.jpg'), jpg);
-  if (video) fs.writeFileSync(path.join(MEDIA_DIR, id + '.' + video), vid);
+  const tmp = path.join(TMP_DIR, crypto.randomBytes(8).toString('hex'));
+  let total;
+  try { total = await saveBody(req, tmp, MAX_VIDEO + 4 * 1024 * 1024); }
+  catch (e) { return send(res, e.code === 413 ? 413 : 400, { error: e.code === 413 ? 'Видео слишком большое — сними покороче' : 'Не удалось получить видео, попробуй ещё раз' }); }
 
-  const { slot, replaced } = pickSlot();
-  if (replaced) {
-    items = items.filter(it => it.id !== replaced.id);
-    removeMedia(replaced);
-  }
-  const item = { id, slot, cols, rows, frames, fps, size, createdAt: now, ...(video ? { video, mirror: body.mirror === '1' } : {}) };
-  items.push(item);
-  saveItems();
-  broadcast('add', { item, replacedId: replaced ? replaced.id : null });
-  send(res, 200, { ok: true, slot, total: items.length });
+  try {
+    const sLen = spriteLen === null ? total : spriteLen;
+    if (sLen > total) return send(res, 400, { error: 'Неверный формат кругляшка' });
+    const jpg = readPart(tmp, 0, sLen);
+    if (jpg[0] !== 0xff || jpg[1] !== 0xd8) return send(res, 400, { error: 'Неверный формат кругляшка' });
+    const video = total > sLen ? videoExt(readPart(tmp, sLen, 16)) : null;
+    if (total > sLen && !video) return send(res, 400, { error: 'Этот формат видео не подходит. Попробуй снять ещё раз' });
+
+    lastUpload.set(device, Date.now());
+    ipUploads.set(ip, [...recent, Date.now()]);
+    const id = crypto.randomBytes(6).toString('hex');
+    fs.writeFileSync(path.join(MEDIA_DIR, id + '.jpg'), jpg);
+    if (video) await copyPart(tmp, path.join(MEDIA_DIR, id + '.' + video), sLen);
+
+    const { slot, replaced } = pickSlot();
+    if (replaced) {
+      items = items.filter(it => it.id !== replaced.id);
+      removeMedia(replaced);
+    }
+    const item = { id, slot, cols, rows, frames, fps, size, createdAt: Date.now(), ...(video ? { video, mirror: body.mirror === '1' } : {}) };
+    items.push(item);
+    saveItems();
+    broadcast('add', { item, replacedId: replaced ? replaced.id : null });
+    send(res, 200, { ok: true, slot, total: items.length });
+  } finally { fs.unlink(tmp, () => {}); }
 }
 
 // Сам ноутбук ёлки (не телефоны гостей и не другие компьютеры в сети)
