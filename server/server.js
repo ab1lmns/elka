@@ -17,6 +17,7 @@
 //   MAX_ITEMS   сколько кругляшков на ёлке, по умолчанию 30
 //   NO_OPEN     не открывать браузер при запуске
 //   DATA_DIR    где хранить кружки (по умолчанию папка data/; на Render — постоянный диск)
+//   KEEP_AWAKE  будильник для хостинга: раз в 10 минут заходить на свой адрес (на Render включён сам; 0 — выключить)
 //   HOST_KEY    ключ ссылки ведущего (иначе создаётся сам и хранится в data/host-key.txt)
 
 'use strict';
@@ -565,6 +566,27 @@ function openBrowser() {
   spawn(cmd, a, { stdio: 'ignore', windowsHide: true }).on('error', () => {});
 }
 
+// ---------- будильник для хостинга ----------
+// Бесплатный Render усыпляет сервис, если 15 минут нет входящих запросов. Сервер сам заходит
+// на свой публичный адрес — запрос идёт через интернет и для Render выглядит как посетитель.
+function startKeepAwake() {
+  const on = String(cfg('KEEP_AWAKE', process.env.RENDER_EXTERNAL_URL ? '1' : '0'));
+  if (on === '0' || !publicUrl || USE_TUNNEL) return;
+  const every = Math.max(60000, Number(cfg('KEEP_AWAKE_MS', 10 * 60 * 1000)));
+  let fails = 0;
+  const ping = async () => {
+    try {
+      const r = await fetch(publicUrl + '/healthz', { cache: 'no-store', headers: { 'User-Agent': 'elka-keep-awake' }, signal: AbortSignal.timeout(20000) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (fails) console.log('  Будильник: адрес снова отвечает');
+      fails = 0;
+    } catch (e) { if (++fails <= 3) console.error('  Будильник: адрес не ответил —', e.message); }
+  };
+  setTimeout(ping, 30000);
+  setInterval(ping, every).unref();
+  console.log(`  Будильник включён: раз в ${Math.round(every / 60000)} мин захожу на ${publicUrl}/healthz, чтобы сервис не засыпал`);
+}
+
 // ---------- старт ----------
 process.on('exit', () => { if (tunnelProc) tunnelProc.kill(); });
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(0));
@@ -601,4 +623,5 @@ server.listen(PORT, USE_TUNNEL ? '127.0.0.1' : '0.0.0.0', () => {
   openBrowser();
   if (USE_TUNNEL) superviseTunnel();
   else if (MODE === 'online') console.log(`  🌐 Гости заходят сюда: ${publicUrl}\n  Ссылка ведущего (гостям не давать): ${publicUrl}/?key=${HOST_KEY}\n`);
+  startKeepAwake();
 });

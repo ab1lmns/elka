@@ -1,9 +1,12 @@
-# Render: New → Blueprint → этот репозиторий. Создаст сервис с постоянным диском для кружков.
+# Render: New → Blueprint → этот репозиторий.
+# Бесплатный тариф. Сервер сам будит себя раз в 10 минут, поэтому не засыпает.
+# Но диска на free нет: кружки стираются при каждом перезапуске и обновлении сервиса.
+# Чтобы кружки сохранялись: plan: starter и раскомментируйте DATA_DIR и disk ниже.
 services:
   - type: web
     name: zhivaya-elka
     runtime: node
-    plan: starter            # платный: не засыпает и позволяет диск. На free кружки стираются при перезапуске
+    plan: free
     region: frankfurt
     buildCommand: echo "сборка не нужна"
     startCommand: node server/server.js
@@ -11,13 +14,13 @@ services:
     envVars:
       - key: NO_OPEN
         value: "1"
-      - key: DATA_DIR
-        value: /var/data
       - key: HOST_KEY        # ключ ссылки ведущего: https://<адрес>/?key=<HOST_KEY>
         generateValue: true
       - key: ADMIN_PIN
         generateValue: true
-    disk:
-      name: elka-data
-      mountPath: /var/data
-      sizeGB: 1
+      # - key: DATA_DIR
+      #   value: /var/data
+    # disk:
+    #   name: elka-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
