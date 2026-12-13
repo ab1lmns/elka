@@ -1017,6 +1017,8 @@ function applyConfig(c) {
   } else { wifi.hidden = true; document.getElementById('mainStep').hidden = true; }
 }
 
+// раз в 4 минуты отмечаемся у сервера: бесплатный хостинг засыпает без входящих запросов
+setInterval(() => { fetch('/healthz', { cache: 'no-store' }).catch(() => {}); }, 4 * 60 * 1000);
 async function connect() {
   const status = document.getElementById('status');
   try {

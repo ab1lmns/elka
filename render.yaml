@@ -1,0 +1,23 @@
+# Render: New → Blueprint → этот репозиторий. Создаст сервис с постоянным диском для кружков.
+services:
+  - type: web
+    name: zhivaya-elka
+    runtime: node
+    plan: starter            # платный: не засыпает и позволяет диск. На free кружки стираются при перезапуске
+    region: frankfurt
+    buildCommand: echo "сборка не нужна"
+    startCommand: node server/server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NO_OPEN
+        value: "1"
+      - key: DATA_DIR
+        value: /var/data
+      - key: HOST_KEY        # ключ ссылки ведущего: https://<адрес>/?key=<HOST_KEY>
+        generateValue: true
+      - key: ADMIN_PIN
+        generateValue: true
+    disk:
+      name: elka-data
+      mountPath: /var/data
+      sizeGB: 1

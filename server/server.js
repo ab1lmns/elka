@@ -16,6 +16,8 @@
 //   ADMIN_PIN   PIN для страницы /admin, по умолчанию 2026
 //   MAX_ITEMS   сколько кругляшков на ёлке, по умолчанию 30
 //   NO_OPEN     не открывать браузер при запуске
+//   DATA_DIR    где хранить кружки (по умолчанию папка data/; на Render — постоянный диск)
+//   HOST_KEY    ключ ссылки ведущего (иначе создаётся сам и хранится в data/host-key.txt)
 
 'use strict';
 
@@ -45,7 +47,7 @@ const WIFI_SSID = cfg('WIFI_SSID', '');
 const WIFI_PASS = cfg('WIFI_PASS', '');
 const ROOT = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const DATA_DIR = path.join(ROOT, 'data');
+const DATA_DIR = path.resolve(String(cfg('DATA_DIR', path.join(ROOT, 'data'))));
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const ITEMS_FILE = path.join(DATA_DIR, 'items.json');
 const CERT_DIR = path.join(ROOT, 'certs');
@@ -67,6 +69,26 @@ function readScene() {
 
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
 
+// Ссылка ведущего: https://адрес/?key=… открывает экран ёлки на любом компьютере.
+// Браузер запоминает ключ в cookie, гости по тому же адресу видят только страницу записи.
+const HOST_KEY = (() => {
+  if (cfg('HOST_KEY', '')) return String(cfg('HOST_KEY', ''));
+  const f = path.join(DATA_DIR, 'host-key.txt');
+  try { const k = fs.readFileSync(f, 'utf8').trim(); if (k.length >= 16) return k; } catch {}
+  const k = crypto.randomBytes(18).toString('base64url');
+  fs.writeFileSync(f, k + '\n', { mode: 0o600 });
+  return k;
+})();
+const sameKey = k => { const a = Buffer.from(String(k || '')), b = Buffer.from(HOST_KEY); return a.length === b.length && crypto.timingSafeEqual(a, b); };
+function cookie(req, name) {
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return '';
+}
+const hasHostKey = req => sameKey(cookie(req, 'elka_host'));
+
 // ---------- состояние ----------
 let items = [];
 try { items = JSON.parse(fs.readFileSync(ITEMS_FILE, 'utf8')); } catch { items = []; }
@@ -78,7 +100,8 @@ for (const it of items.filter(x => x.slot >= MAX_ITEMS)) {
 }
 items = items.filter(it => it.slot < MAX_ITEMS);
 
-let publicUrl = cfg('PUBLIC_URL', '').replace(/\/+$/, '');
+// на Render адрес сервиса приходит сам (RENDER_EXTERNAL_URL)
+let publicUrl = String(cfg('PUBLIC_URL', '') || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
 let tunnelStatus = publicUrl ? 'ready' : 'none';
 const USE_TUNNEL = MODE === 'online' && !publicUrl;
 // Постоянный туннель Cloudflare. Токен — секрет: не печатаем его и не передаём в аргументах.
@@ -230,10 +253,10 @@ function readBody(req, limit) {
   });
 }
 
-// Через туннель гостю доступны только страница записи и отправка кругляшка.
+// Снаружи (через туннель или хостинг) гостю доступны только страница записи и отправка кругляшка.
 // Экран, админка и видео гостей открываются лишь на самом ноутбуке.
 function isGuest(req) {
-  if (!USE_TUNNEL) return false;
+  if (MODE !== 'online' || hasHostKey(req)) return false;
   const host = String(req.headers.host || '').replace(/:\d+$/, '');
   return !!req.headers['cf-connecting-ip'] || !['localhost', '127.0.0.1'].includes(host);
 }
@@ -347,6 +370,12 @@ async function handler(req, res) {
   const p = url.pathname;
   try {
     if (p === '/healthz') return send(res, 200, { ok: true }, undefined, { 'X-Elka': INSTANCE });
+    // вход ведущего по ссылке с ключом: запоминаем в cookie и убираем ключ из адресной строки
+    if (req.method === 'GET' && url.searchParams.has('key') && sameKey(url.searchParams.get('key'))) {
+      const secure = req.headers['cf-connecting-ip'] || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+      res.writeHead(302, { Location: p, 'Cache-Control': 'no-store', 'Set-Cookie': `elka_host=${encodeURIComponent(HOST_KEY)}; Path=/; Max-Age=${60 * 60 * 24 * 60}; HttpOnly; SameSite=Lax${secure}` });
+      return res.end();
+    }
     if (isGuest(req)) {
       if (req.method === 'GET' && (p === '/' || p === '/p' || p === '/p/')) return serveFile(res, path.join(PUBLIC_DIR, 'phone.html'));
       if (req.method === 'POST' && p === '/api/upload') return await handleUpload(req, res);
@@ -388,14 +417,14 @@ async function handler(req, res) {
       if (p === '/api/upload') return await handleUpload(req, res);
       // «Новая игра» в меню экрана: без PIN, но только с самого ноутбука
       if (p === '/api/reset') {
-        if (!isLaptop(req)) return send(res, 403, { error: 'Только с компьютера ёлки' });
+        if (!isLaptop(req) && !hasHostKey(req)) return send(res, 403, { error: 'Только для ведущего' });
         clearTree();
         return send(res, 200, { ok: true });
       }
       if (p === '/api/scene') {
         // менять раскладку можно только с самого ноутбука, не с телефонов гостей
         const ra = req.socket.remoteAddress || '';
-        if (!/^(::1|127\.|::ffff:127\.)/.test(ra) || req.headers['cf-connecting-ip']) return send(res, 403, { error: 'Только с компьютера ёлки' });
+        if ((!/^(::1|127\.|::ffff:127\.)/.test(ra) || req.headers['cf-connecting-ip']) && !hasHostKey(req)) return send(res, 403, { error: 'Только для ведущего' });
         let body;
         try { body = JSON.parse((await readBody(req, 5000)).toString('utf8')); } catch { return send(res, 400, { error: 'bad json' }); }
         const t = body.tree || {};
@@ -505,7 +534,7 @@ async function superviseTunnel() {
     try { t = await openTunnel(bin); }
     catch (e) { console.error('  Не получилось:', e.message, '\n  Пробую ещё раз через 5 секунд'); await sleep(5000); continue; }
     setTunnel('ready', t.url);
-    console.log(`\n  🌐 ЁЛКА ГОТОВА. Гости заходят сюда: ${t.url}\n     Не закрывайте это окно и крышку ноутбука.\n`);
+    console.log(`\n  🌐 ЁЛКА ГОТОВА. Гости заходят сюда: ${t.url}\n     Ссылка ведущего (экран ёлки на любом компьютере, гостям не давать):\n     ${t.url}/?key=${HOST_KEY}\n     Не закрывайте это окно и крышку ноутбука.\n`);
     for (let fails = 0; !t.exited && fails < 3;) {
       for (let i = 0; i < 15 && !t.exited; i++) await sleep(1000);
       if (!t.exited) fails = await isReachable(t.url) ? 0 : fails + 1;
@@ -571,5 +600,5 @@ server.listen(PORT, USE_TUNNEL ? '127.0.0.1' : '0.0.0.0', () => {
   console.log(`  Кругляшков на ёлке:   ${items.length} из ${MAX_ITEMS}\n`);
   openBrowser();
   if (USE_TUNNEL) superviseTunnel();
-  else if (MODE === 'online') console.log(`  🌐 Интернет-адрес: ${publicUrl}\n`);
+  else if (MODE === 'online') console.log(`  🌐 Гости заходят сюда: ${publicUrl}\n  Ссылка ведущего (гостям не давать): ${publicUrl}/?key=${HOST_KEY}\n`);
 });
